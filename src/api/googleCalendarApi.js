@@ -1,4 +1,6 @@
 import { apiClient } from './apiClient';
+import { GOOGLE_CALENDAR_CALLBACK_PATH } from '../auth/oauthRedirect';
+export { GOOGLE_CALENDAR_CALLBACK_PATH } from '../auth/oauthRedirect';
 
 const BASE = '/events/google-calendar';
 
@@ -18,7 +20,6 @@ export const getGoogleCalendarStatus = async () => {
   return { ...data, connected: Boolean(data?.is_connected ?? data?.connected) };
 };
 
-export const GOOGLE_CALENDAR_CALLBACK_PATH = '/google-calendar/callback';
 export const getGoogleCalendarRedirectUri = () => `${window.location.origin}${GOOGLE_CALENDAR_CALLBACK_PATH}`;
 
 export const getGoogleCalendarAuthUrl = async () =>

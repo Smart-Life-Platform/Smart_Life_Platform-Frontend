@@ -1,6 +1,6 @@
 import { apiClient } from './apiClient';
 import {
-  getBudgetCategories, updateBudgetCategory, getBudgetRecords, createBudgetRecord, getBudgetSummary,
+  getBudgetOverview, getBudgetCategories, updateBudgetCategory, getBudgetRecords, createBudgetRecord, getBudgetSummary,
   getShoppingLists, createShoppingList, createShoppingItem, updateShoppingItem, setShoppingItemPurchased, deleteShoppingItem,
 } from './budgetApi';
 
@@ -11,6 +11,34 @@ jest.mock('./apiClient', () => ({
 const TIMEOUT = { timeout: 45000 };
 
 beforeEach(() => jest.clearAllMocks());
+
+describe('overview', () => {
+  it('loads and normalizes categories and totals with one request', async () => {
+    apiClient.get.mockResolvedValueOnce({ status: 200, data: {
+      categories: [{ id: 1, monthly_limit: '50.00' }],
+      summary: { income: '100.00', expense: '20', balance: '80', by_category: [] },
+    } });
+    const data = await getBudgetOverview('2026-11');
+    expect(data.categories[0].monthly_limit).toBe(50);
+    expect(data.summary.balance).toBe(80);
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    expect(apiClient.get).toHaveBeenCalledWith('/budget/overview/', expect.objectContaining({ params: { month: '2026-11' } }));
+  });
+
+  it('uses old endpoints only when the deployed backend lacks overview', async () => {
+    apiClient.get.mockResolvedValueOnce({ status: 404 })
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValueOnce({ data: { income: 0, expense: 0, balance: 0 } });
+    expect((await getBudgetOverview('2026-11')).summary.balance).toBe(0);
+    expect(apiClient.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not hide a failed server behind extra fallback requests', async () => {
+    apiClient.get.mockRejectedValueOnce(new Error('Server unavailable'));
+    await expect(getBudgetOverview('2026-11')).rejects.toThrow('Server unavailable');
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('categories', () => {
   it('приймає і масив, і пагіновану відповідь { results }', async () => {

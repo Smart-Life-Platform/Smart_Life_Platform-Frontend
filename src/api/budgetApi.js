@@ -16,6 +16,19 @@ const normalizeSummary = (s) => ({
   by_category: (s.by_category || []).map((x) => ({ ...x, total: Number(x.total) })),
 });
 
+export const getBudgetOverview = async (month) => {
+  const response = await apiClient.get('/budget/overview/', {
+    params: { month }, ...SLOW,
+    // Older deployed backends can continue serving the existing endpoints.
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 404 || status === 405,
+  });
+  if (response.status === 404 || response.status === 405) {
+    const [categories, summary] = await Promise.all([getBudgetCategories(), getBudgetSummary(month)]);
+    return { categories, summary };
+  }
+  return { categories: list(response.data.categories).map(normalizeCategory), summary: normalizeSummary(response.data.summary) };
+};
+
 export const getBudgetCategories = () =>
   apiClient.get('/budget/categories/', SLOW).then((r) => list(r.data).map(normalizeCategory));
 export const createBudgetCategory = (payload) =>

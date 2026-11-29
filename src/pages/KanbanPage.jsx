@@ -279,7 +279,7 @@ export default function KanbanPage() {
   const handleColumnsOrderChange = async (ordered) => {
     try {
       await saveStatusOrder(ordered);
-      // Success - the order has been verified by saveStatusOrder
+      // Success - all changed positions have been saved by saveStatusOrder.
     } catch (requestError) {
       setError(requestError.message);
       // Error will trigger rollback in saveStatusOrder

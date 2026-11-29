@@ -1,5 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
+import { connectGoogleCalendar } from './api/googleCalendarApi';
+
+jest.mock('./api/googleCalendarApi', () => ({
+  ...jest.requireActual('./api/googleCalendarApi'),
+  connectGoogleCalendar: jest.fn(),
+}));
 
 const mockAuth = {
   isAuthenticated: false,
@@ -57,4 +63,25 @@ test('never draws the workspace sidebar on the login screen, even with a session
   expect(document.querySelector('.workspace-header')).toBeNull();
   expect(screen.queryByText('Task board')).not.toBeInTheDocument();
   expect(screen.queryByText('Settings & help')).not.toBeInTheDocument();
+});
+
+test('Calendar callback retains its code when session recovery finds no login', () => {
+  window.history.pushState({}, '', '/google-calendar/callback?code=keep-code&state=signed');
+  render(<App />);
+  expect(screen.getByRole('alert')).toHaveTextContent('Your session could not be restored');
+  expect(window.location.pathname).toBe('/google-calendar/callback');
+  expect(window.location.search).toBe('?code=keep-code&state=signed');
+  expect(document.querySelector('.workspace-header')).toBeNull();
+});
+
+test('recovering the user identity cannot remount the single-use code exchange', () => {
+  connectGoogleCalendar.mockReturnValue(new Promise(() => {}));
+  Object.assign(mockAuth, { isAuthenticated: true, loading: false, user: null });
+  window.history.pushState({}, '', '/google-calendar/callback?code=one-use&state=signed');
+  const view = render(<App />);
+  expect(connectGoogleCalendar).toHaveBeenCalledTimes(1);
+  Object.assign(mockAuth, { user: { id: 'recovered-user' } });
+  view.rerender(<App />);
+  expect(connectGoogleCalendar).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('.workspace-header')).toBeNull();
 });

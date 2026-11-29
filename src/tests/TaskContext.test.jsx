@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { TaskProvider, useTaskContext } from '../context/TaskContext';
 import { createTask, getTasksByDay, getTasks, getOverdueTasks } from '../api/tasksApi';
 import { getBoards, getBoardMembers } from '../api/boardsApi';
-import { getAllBoardStatuses } from '../api/boardStatusesApi';
+import { getAllBoardStatuses, invalidateBoardStatuses, saveBoardStatusesOrder, updateBoardStatus } from '../api/boardStatusesApi';
 import { getCategories } from '../api/categoriesApi';
 import { getPriorities } from '../api/prioritiesApi';
 
@@ -18,6 +18,7 @@ jest.mock('../api/boardStatusesApi', () => ({
   createBoardStatus: jest.fn(),
   updateBoardStatus: jest.fn(),
   saveBoardStatusesOrder: jest.fn(),
+  invalidateBoardStatuses: jest.fn(),
 }));
 jest.mock('../api/prioritiesApi', () => ({ getPriorities: jest.fn() }));
 
@@ -88,4 +89,88 @@ test('statuses belong to their own board and switching boards refetches nothing'
 
   expect(result.current.statuses.map((status) => status.id)).toEqual([20]);
   expect(getAllBoardStatuses).toHaveBeenCalledTimes(1);
+});
+
+async function setupReorder() {
+  getBoards.mockResolvedValue([{ id: 1, name: 'Work' }, { id: 2, name: 'Home' }]);
+  getAllBoardStatuses.mockResolvedValue([
+    { id: 10, board_id: 1, name: 'First', position: 1, order: 1 },
+    { id: 11, board_id: 1, name: 'Second', position: 2, order: 2 },
+    { id: 20, board_id: 2, name: 'Other board', position: 1, order: 1 },
+  ]);
+  getCategories.mockResolvedValue([]);
+  getPriorities.mockResolvedValue([]);
+  saveBoardStatusesOrder.mockResolvedValue();
+  updateBoardStatus.mockImplementation(async (id, payload) => ({ id, ...payload }));
+  const hook = renderHook(useTaskContext, { wrapper: TaskProvider });
+  await act(async () => { await hook.result.current.loadMetadata(); });
+  return hook;
+}
+
+test('failed reordering preserves the other board and restores the original positions', async () => {
+  const { result } = await setupReorder();
+  updateBoardStatus.mockRejectedValue(new Error('Save failed'));
+  const reversed = [...result.current.statuses].reverse();
+  await act(async () => {
+    await expect(result.current.saveStatusOrder(reversed)).rejects.toThrow('Save failed');
+  });
+  expect(result.current.statuses.map(status => [status.id, status.position])).toEqual([[10, 1], [11, 2]]);
+  expect(invalidateBoardStatuses).toHaveBeenCalledTimes(1);
+  act(() => { result.current.setActiveBoard({ id: 2 }); });
+  expect(result.current.statuses.map(status => status.id)).toEqual([20]);
+});
+
+test('successful reordering only saves changed columns without reloading metadata', async () => {
+  const { result } = await setupReorder();
+  await act(async () => { await result.current.saveStatusOrder([...result.current.statuses].reverse()); });
+  expect(updateBoardStatus).toHaveBeenCalledTimes(2);
+  expect(result.current.statuses.find(status => status.id === 10).position).toBe(2);
+  expect(result.current.statuses.find(status => status.id === 11).position).toBe(1);
+  expect(getBoards).toHaveBeenCalledTimes(1);
+  expect(getAllBoardStatuses).toHaveBeenCalledTimes(1);
+  expect(getCategories).toHaveBeenCalledTimes(1);
+  expect(getPriorities).toHaveBeenCalledTimes(1);
+  expect(getBoardMembers).toHaveBeenCalledTimes(1);
+});
+
+test('an unchanged column order makes no writes', async () => {
+  const { result } = await setupReorder();
+  await act(async () => { await result.current.saveStatusOrder(result.current.statuses); });
+  expect(saveBoardStatusesOrder).not.toHaveBeenCalled();
+  expect(updateBoardStatus).not.toHaveBeenCalled();
+});
+
+test('reordering waits for remaining writes before reporting a partial failure', async () => {
+  const { result } = await setupReorder();
+  let finishSecond;
+  updateBoardStatus.mockRejectedValueOnce(new Error('First failed'))
+    .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve; }));
+  let failed = false;
+  let request;
+  act(() => {
+    request = result.current.saveStatusOrder([...result.current.statuses].reverse())
+      .catch(() => { failed = true; });
+  });
+  await act(async () => { await Promise.resolve(); });
+  expect(failed).toBe(false);
+  expect(invalidateBoardStatuses).not.toHaveBeenCalled();
+  await act(async () => { finishSecond({}); await request; });
+  expect(failed).toBe(true);
+  expect(invalidateBoardStatuses).toHaveBeenCalledTimes(1);
+});
+
+test('an order rollback does not undo a column rename made while saving', async () => {
+  const { result } = await setupReorder();
+  let finishSecond;
+  updateBoardStatus.mockRejectedValueOnce(new Error('First failed'))
+    .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve; }))
+    .mockResolvedValueOnce({ name: 'Renamed' });
+  let request;
+  act(() => {
+    request = result.current.saveStatusOrder([...result.current.statuses].reverse()).catch(() => {});
+  });
+  await act(async () => { await Promise.resolve(); });
+  await act(async () => { await result.current.updateStatus(10, { name: 'Renamed' }); });
+  await act(async () => { finishSecond({}); await request; });
+  expect(result.current.statuses.find(status => status.id === 10)).toMatchObject({ name: 'Renamed', position: 1 });
 });

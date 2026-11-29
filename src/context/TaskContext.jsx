@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import { deleteTask as deleteTaskRequest, getOverdueTasks, getTasks, getTasksByDay, getTasksByMonth, getTasksByWeek, createTask as createTaskRequest, updateTask as updateTaskRequest, setTaskStatus as setTaskStatusRequest } from '../api/tasksApi';
 import { createBoard, getBoardMembers, getBoards, updateBoard } from '../api/boardsApi';
 import { createCategory, getCategories } from '../api/categoriesApi';
-import { createBoardStatus, deleteBoardStatus, getAllBoardStatuses, updateBoardStatus, saveBoardStatusesOrder } from '../api/boardStatusesApi';
+import { createBoardStatus, deleteBoardStatus, getAllBoardStatuses, invalidateBoardStatuses, updateBoardStatus, saveBoardStatusesOrder } from '../api/boardStatusesApi';
 import { getPriorities } from '../api/prioritiesApi';
 import {
   setStoredTaskBoard,
@@ -202,8 +202,13 @@ export function TaskProvider({ children }) {
     );
     const positionsById = new Map(normalized.map((status) => [String(status.id), status]));
 
-    // Store the original state for rollback
-    const originalStatuses = [...statuses];
+    const changed = normalized.filter(
+      (status) => previousPositions.get(String(status.id)) !== status.position
+    );
+    if (!changed.length) return;
+    const originalOrder = new Map(statuses.map((status) => [String(status.id), {
+      position: status.position, order: status.order,
+    }]));
 
     // Optimistically update UI
     setAllStatuses((current) =>
@@ -217,32 +222,30 @@ export function TaskProvider({ children }) {
       // First, save the bulk order
       await saveBoardStatusesOrder(boardId, normalized);
 
-      // Then, only statuses whose position actually changed are sent to the backend individually
-      const changed = normalized.filter(
-        (status) => previousPositions.get(String(status.id)) !== status.position
+      // Wait for all writes, including when one fails, before rolling back.
+      const results = await Promise.allSettled(
+        changed.map((status) =>
+          updateBoardStatus(status.id, {
+            position: status.position,
+            order: status.order,
+            board_id: status.board_id ?? boardId,
+            name: status.name,
+          })
+        )
       );
-
-      if (changed.length > 0) {
-        await Promise.all(
-          changed.map((status) =>
-            updateBoardStatus(status.id, {
-              position: status.position,
-              order: status.order,
-              board_id: status.board_id ?? boardId,
-              name: status.name,
-            })
-          )
-        );
-      }
-
-      // Verify the change was successful by reloading statuses
-      await loadMetadata();
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
     } catch (error) {
-      // Rollback to original state on error
-      setAllStatuses(originalStatuses);
+      // Restore only this board's order, preserving other boards and edited fields.
+      setAllStatuses((current) => current.map((status) => {
+        const original = originalOrder.get(String(status.id));
+        return original ? { ...status, ...original } : status;
+      }));
+      // Some writes may already have succeeded; a later read must query the server.
+      invalidateBoardStatuses();
       throw error;
     }
-  }, [activeBoard, statuses, loadMetadata]);
+  }, [activeBoard, statuses]);
 
   const updateStatus = useCallback(async (status, patch = {}) => {
     const id = typeof status === 'object' ? status?.id : status;

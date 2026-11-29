@@ -1,9 +1,10 @@
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import BudgetPage from '../pages/BudgetPage';
 import * as api from '../api/budgetApi';
 
 jest.mock('../api/budgetApi', () => ({
-  getBudgetCategories: jest.fn(), getShoppingLists: jest.fn(), getBudgetRecords: jest.fn(),
+  getBudgetOverview: jest.fn(), getBudgetCategories: jest.fn(), getShoppingLists: jest.fn(), getBudgetRecords: jest.fn(),
   getBudgetSummary: jest.fn(), createBudgetRecord: jest.fn(),
   updateBudgetCategory: jest.fn(), deleteBudgetRecord: jest.fn(), createShoppingList: jest.fn(),
   deleteShoppingList: jest.fn(), createShoppingItem: jest.fn(),
@@ -19,17 +20,19 @@ jest.mock('../components/budget/TransactionList/TransactionList', () => ({ recor
 beforeEach(() => {
   jest.resetAllMocks();
   api.getBudgetCategories.mockResolvedValue([]);
+  api.getBudgetOverview.mockResolvedValue({ categories: [], summary: { income: 100, expense: 0, by_category: [] } });
   api.getBudgetSummary.mockResolvedValue({ income: 100, expense: 0, by_category: [] });
   api.getBudgetRecords.mockResolvedValue([]);
   api.getShoppingLists.mockResolvedValue([]);
 });
 
-test('overview only requests categories and summary; shopping cannot delay it', async () => {
+test('overview loads with a single request; shopping cannot delay it', async () => {
   api.getShoppingLists.mockReturnValue(new Promise(() => {}));
   render(<BudgetPage />);
   await screen.findByText('Income: 100');
-  expect(api.getBudgetCategories).toHaveBeenCalledTimes(1);
-  expect(api.getBudgetSummary).toHaveBeenCalledTimes(1);
+  expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+  expect(api.getBudgetCategories).not.toHaveBeenCalled();
+  expect(api.getBudgetSummary).not.toHaveBeenCalled();
   expect(api.getShoppingLists).not.toHaveBeenCalled();
   expect(api.getBudgetRecords).not.toHaveBeenCalled();
 });
@@ -55,18 +58,18 @@ test('transaction mutations refresh summary and active transaction history', asy
   await screen.findByText('Records: 0');
   fireEvent.click(screen.getByRole('button', { name: 'Save transaction' }));
   await waitFor(() => expect(api.getBudgetRecords).toHaveBeenCalledTimes(2));
-  expect(api.getBudgetSummary).toHaveBeenCalledTimes(2);
+  expect(api.getBudgetSummary).toHaveBeenCalledTimes(1);
   expect(api.getShoppingLists).not.toHaveBeenCalled();
 });
 
 test('a slow summary for a previous month cannot overwrite the selected month', async () => {
   let finishOld;
-  api.getBudgetSummary.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
-    .mockResolvedValueOnce({ income: 200, expense: 0, by_category: [] });
+  api.getBudgetOverview.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+    .mockResolvedValueOnce({ categories: [], summary: { income: 200, expense: 0, by_category: [] } });
   render(<BudgetPage />);
   fireEvent.click(screen.getByLabelText('Next month'));
   await screen.findByText('Income: 200');
-  await act(async () => { finishOld({ income: 999, expense: 0, by_category: [] }); });
+  await act(async () => { finishOld({ categories: [], summary: { income: 999, expense: 0, by_category: [] } }); });
   expect(screen.queryByText('Income: 999')).not.toBeInTheDocument();
   expect(api.getBudgetRecords).not.toHaveBeenCalled();
 });
@@ -83,4 +86,20 @@ test('a failed shopping load can be retried without blocking the overview', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Shopping' }));
   await screen.findByText('Lists: 0');
   expect(api.getShoppingLists).toHaveBeenCalledTimes(2);
+});
+
+test('StrictMode shares the in-flight overview request', async () => {
+  render(<StrictMode><BudgetPage /></StrictMode>);
+  await screen.findByText('Income: 100');
+  expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+});
+
+test('month changes after bootstrap request totals without reloading categories', async () => {
+  api.getBudgetSummary.mockResolvedValue({ income: 200, expense: 0, by_category: [] });
+  render(<BudgetPage />);
+  await screen.findByText('Income: 100');
+  fireEvent.click(screen.getByLabelText('Next month'));
+  await screen.findByText('Income: 200');
+  expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+  expect(api.getBudgetSummary).toHaveBeenCalledTimes(1);
 });

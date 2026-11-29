@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { shouldDetectAuthSession } from '../auth/oauthRedirect';
 
 const supabaseUrl = process.env.REACT_APP_SUPABASE_URL;
 const supabasePublicKey = process.env.REACT_APP_SUPABASE_PUBLIC_KEY;
@@ -14,7 +15,7 @@ export const supabase = createClient(supabaseUrl, supabasePublicKey, {
     // the PKCE code-verifier stored in localStorage was lost between the OAuth
     // initiation and the callback (common in SPAs with client-side routing).
     flowType: 'implicit',
-    detectSessionInUrl: true,
+    detectSessionInUrl: shouldDetectAuthSession(),
     persistSession: true,
     autoRefreshToken: true,
   },
