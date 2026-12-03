@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { UilPlus, UilTimes, UilCheckSquare, UilSquareFull } from '@iconscout/react-unicons';
 import Dropdown from '../common/Dropdown';
+import MultiSelect from '../common/MultiSelect';
 import DateField from '../common/DateField';
 import { priorityName } from '../../utils/priority';
 import { getSubtasks, updateSubtask, deleteSubtask } from '../../api/subtasksApi';
@@ -39,7 +40,6 @@ const PRIORITIES = [
 ];
 
 const REMINDERS = [
-  { value: 'none', label: 'None' },
   { value: 'at_time', label: 'At time of due date' },
   { value: '10m', label: '10 minutes before' },
   { value: '1h', label: '1 hour before' },
@@ -56,7 +56,7 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
     status_id: relationId(task?.status_id ?? task?.status?.id ?? task?.status ?? statuses[0]?.id),
     category_id: relationId(task?.category_id ?? task?.category?.id ?? task?.category),
     assignee_id: assigneeKey(taskAssignee(task)),
-    reminder: task?.reminder || 'none',
+    reminders: [],
   });
 
   // Existing saved subtasks (edit mode) — stored with {id, title, is_done}
@@ -244,8 +244,8 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
             />
           </div>
           <div className="field">
-            <span className="field-label">Reminder <span className="field-hint">(optional)</span></span>
-            <Dropdown value={form.reminder} options={REMINDERS} onChange={(value) => setField('reminder', value)} ariaLabel="Reminder" />
+            <span className="field-label">Reminders <span className="field-hint">(optional)</span></span>
+            <MultiSelect value={form.reminders} options={REMINDERS} onChange={(value) => setField('reminders', value)} ariaLabel="Reminders" placeholder="Add reminders" />
           </div>
 
           <div className="field" style={{ gridColumn: '1 / -1' }}>

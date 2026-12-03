@@ -11,6 +11,18 @@ const formatDate = (value) => {
 
 const formatTime = (value) => (value ? String(value).slice(0, 5) : 'All day');
 
+const linkifyDescription = (text) => {
+  if (!text) return text;
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const parts = text.split(urlRegex);
+  return parts.map((part, index) => {
+    if (part.match(urlRegex)) {
+      return <a key={index} href={part} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)', textDecoration: 'underline' }}>{part}</a>;
+    }
+    return part;
+  });
+};
+
 export default function CalendarEventDetails({ task, statuses = [], categories = [], onClose, onEdit, onDelete }) {
   const statusId = task.status_id ?? task.status?.id ?? task.status;
   const status = statuses.find((item) => String(item.id) === String(statusId));
@@ -31,7 +43,7 @@ export default function CalendarEventDetails({ task, statuses = [], categories =
         {status?.name || task.status_name || 'No status'}
       </p>
 
-      {task.description && <p className="calendar-event-description">{task.description}</p>}
+      {task.description && <p className="calendar-event-description">{linkifyDescription(task.description)}</p>}
 
       <dl className="calendar-event-meta">
         <dt><UilCalendarAlt size="14" /> Date</dt>

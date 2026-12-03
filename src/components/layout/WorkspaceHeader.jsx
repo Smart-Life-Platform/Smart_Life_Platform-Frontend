@@ -1,6 +1,7 @@
-import { UilBell, UilSearch } from '@iconscout/react-unicons';
 import { useLocation } from 'react-router-dom';
 import UserMenu from './UserMenu';
+import NotificationBell from './NotificationBell';
+import GlobalSearch from './GlobalSearch';
 import { useBoardSpaces } from '../../hooks/useBoardSpaces';
 import '../../styles/workspace.css';
 
@@ -38,8 +39,8 @@ export default function WorkspaceHeader({ onToggleSidebar, sidebarCollapsed = fa
         <div className="breadcrumbs"><span>{spaceLabel}</span><b>›</b><strong>{pageName}</strong></div>
       </div>
       <div className="workspace-actions">
-        <div className="global-search"><UilSearch size="16" /><input placeholder="Search anything..." aria-label="Search anything" /></div>
-        <button className="icon-button" aria-label="Notifications"><UilBell size="15" /></button>
+        <GlobalSearch />
+        <NotificationBell />
         <UserMenu variant="header" size={26} />
       </div>
     </header>

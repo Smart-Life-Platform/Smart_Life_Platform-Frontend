@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { createReminder } from '../api/eventsApi';
 import TaskForm from '../components/tasks/TaskForm';
 import KanbanBoard from '../components/kanban/KanbanBoard';
 import KanbanHeader from '../components/kanban/KanbanHeader';
@@ -21,11 +23,11 @@ import { getUserProfile } from '../api/usersApi';
 import { isSystemBoard } from '../api/googleCalendarApi';
 import { memberBoardId, memberName, memberRowResolved, memberUserId } from '../components/board/MemberAvatar';
 import { createSubtask } from '../api/subtasksApi';
+import { getTask } from '../api/tasksApi';
 import { createBoardStatus } from '../api/boardStatusesApi';
 import { createCategory } from '../api/categoriesApi';
 import { resolveBoardSpace } from '../utils/boardSpace';
-
-const DONE_STATUSES = ['done', 'completed', 'cancelled'];
+import { taskIsCompleted } from '../utils/taskStatus';
 
 export default function KanbanPage() {
   const { user } = useAuth();
@@ -35,6 +37,7 @@ export default function KanbanPage() {
     categories,
     boards,
     activeBoard,
+    setActiveBoard,
     loading,
     loadTasks,
     loadMetadata,
@@ -91,6 +94,8 @@ export default function KanbanPage() {
   const [members, setMembers] = useState([]);
   const [profiles, setProfiles] = useState({});
   const [momentumDismissed, setMomentumDismissed] = useState(false);
+  const [searchParams] = useSearchParams();
+  const handledTaskParam = useRef(null);
 
   const displayName = getDisplayName(user);
   const userAvatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || null;
@@ -178,6 +183,25 @@ export default function KanbanPage() {
     return () => { cancelled = true; };
   }, [loadMembers]);
 
+  // Deep link from global search: /kanban?task={id} opens the task details
+  // popover, switching to the task's board first when it is known.
+  useEffect(() => {
+    const taskId = searchParams.get('task');
+    if (!taskId || handledTaskParam.current === taskId) return;
+    handledTaskParam.current = taskId;
+    let cancelled = false;
+    getTask(taskId)
+      .then((task) => {
+        if (cancelled || !task) return;
+        const taskBoardId = task.board_id ?? task.board?.id ?? task.board;
+        const taskBoard = boards.find((board) => String(board.id) === String(taskBoardId));
+        if (taskBoard) setActiveBoard(taskBoard);
+        setDetailsTask(task);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [searchParams, boards, setActiveBoard]);
+
   const openCreate = (status = null) => {
     setEditingTask(null);
     setCreateInitialStatus(status?.id || null);
@@ -196,7 +220,7 @@ export default function KanbanPage() {
   };
 
   const saveTask = async (payload) => {
-    const { subtasks = [], ...taskPayload } = payload;
+    const { subtasks = [], reminders = [], ...taskPayload } = payload;
     try {
       const saved = editingTask
         ? await updateTask(editingTask.id, taskPayload)
@@ -212,6 +236,31 @@ export default function KanbanPage() {
         );
         await loadTasks().catch(() => {});
       }
+
+      // Schedule reminders for the task
+      if (taskId && reminders && reminders.length > 0) {
+        const REMINDER_OFFSETS = { at_time: 0, '10m': 10, '1h': 60, '1d': 1440 };
+        const reminderBase = saved?.due_date
+          ? `${saved.due_date}T${(saved.due_time || '09:00').slice(0, 5)}:00`
+          : null;
+        if (reminderBase) {
+          await Promise.all(
+            reminders.map((reminder) => {
+              const offset = REMINDER_OFFSETS[reminder];
+              if (offset === undefined) return Promise.resolve();
+              const notifyAt = new Date(new Date(reminderBase).getTime() - offset * 60000);
+              if (notifyAt <= new Date()) return Promise.resolve();
+              return createReminder({
+                type: 'task_reminder',
+                taskId,
+                notifyAt: notifyAt.toISOString(),
+                title: saved?.title || taskPayload.title,
+              }).catch(() => {});
+            })
+          );
+        }
+      }
+
       closeModal();
     } catch (requestError) {
       setError(requestError.message);
@@ -352,7 +401,7 @@ export default function KanbanPage() {
     (status) => String(status.id) === String(task.status_id ?? task.status?.id ?? task.status)
   );
 
-  const doneCount = filteredTasks.filter((task) => DONE_STATUSES.includes((statusOf(task)?.name || '').toLowerCase())).length;
+  const doneCount = filteredTasks.filter((task) => taskIsCompleted(task, boardStatuses)).length;
   const approvalCount = filteredTasks.filter((task) => (statusOf(task)?.name || '').toLowerCase().includes('approval')).length;
   const activeCount = Math.max(filteredTasks.length - doneCount - approvalCount, 0);
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long' });
@@ -390,6 +439,7 @@ export default function KanbanPage() {
           board_id: copy.id,
           name: status.name,
           color: status.color || null,
+          is_completed: Boolean(status.is_completed),
           position: status.position ?? 1,
           order: status.order ?? status.position ?? 1,
         });

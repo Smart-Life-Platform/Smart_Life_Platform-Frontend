@@ -11,6 +11,7 @@ import SubtasksMenu from './SubtasksMenu';
 import AssigneeMenu from './AssigneeMenu';
 import AssistantGlyph from '../common/AssistantGlyph';
 import { MemberAvatar } from '../board/MemberAvatar';
+import { taskIsCompleted } from '../../utils/taskStatus';
 
 const DoneIcon = ({ color, size = 12 }) => (
   <svg width={size} height={size} viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -181,11 +182,8 @@ export default function TaskCard({
   const { total, done } = subtaskStats(effectiveTask);
   const progress = total > 0 ? Math.round((done / total) * 100) : 0;
 
-  // Check if task is in Done column
-  const currentStatus = statuses.find((s) => String(s.id) === String(currentStatusId));
-  const isDoneColumn = currentStatus?.name?.toLowerCase() === 'done' ||
-                      currentStatus?.name?.toLowerCase() === 'completed' ||
-                      currentStatus?.name?.toLowerCase() === 'finished';
+  // Completion is defined by board_statuses.is_completed, not the column name.
+  const isDoneColumn = taskIsCompleted(task, statuses);
 
   const askAssistant = (event) => {
     event.stopPropagation();

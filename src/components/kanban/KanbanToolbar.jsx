@@ -2,16 +2,41 @@ import { useEffect, useRef, useState } from 'react';
 import { UilFileAlt, UilFilter, UilSort } from '@iconscout/react-unicons';
 import { priorityName } from '../../utils/priority';
 
-const SORT_OPTIONS = [
-  { value: 'due_date', label: 'Due date — earliest first' },
-  { value: '-due_date', label: 'Due date — latest first' },
-  { value: '-priority', label: 'Priority — highest first' },
-  { value: 'priority', label: 'Priority — lowest first' },
-  { value: '-created_at', label: 'Date created — newest first' },
-  { value: 'created_at', label: 'Date created — oldest first' },
-  { value: 'title', label: 'Alphabetical — A to Z' },
-  { value: '-title', label: 'Alphabetical — Z to A' },
+const SORT_GROUPS = [
+  {
+    title: 'Due date',
+    options: [
+      { value: 'due_date', label: 'Earliest first' },
+      { value: '-due_date', label: 'Latest first' },
+    ],
+  },
+  {
+    title: 'Priority',
+    options: [
+      { value: '-priority', label: 'Highest first' },
+      { value: 'priority', label: 'Lowest first' },
+    ],
+  },
+  {
+    title: 'Date created',
+    options: [
+      { value: '-created_at', label: 'Newest first' },
+      { value: 'created_at', label: 'Oldest first' },
+    ],
+  },
+  {
+    title: 'Title',
+    options: [
+      { value: 'title', label: 'A to Z' },
+      { value: '-title', label: 'Z to A' },
+    ],
+  },
 ];
+
+const SORT_LABELS = Object.fromEntries(
+  SORT_GROUPS.flatMap((group) => group.options.map((option) => [option.value, `${group.title} — ${option.label}`]))
+);
+const sortField = (value) => String(value).replace(/^-/, '');
 
 const DUE_OPTIONS = [
   { value: 'today', label: 'Today' },
@@ -122,9 +147,24 @@ export default function KanbanToolbar({
     setFilterOpen(false);
   };
 
+  // Ordering may be a single value (legacy) or an ordered list of criteria.
+  const activeSort = (Array.isArray(filters.ordering)
+    ? filters.ordering
+    : filters.ordering && filters.ordering !== 'position' ? [filters.ordering] : []
+  ).filter((value) => SORT_LABELS[value]);
+
+  const sortButtonLabel = activeSort.length === 1
+    ? SORT_LABELS[activeSort[0]]
+    : activeSort.length > 1 ? `${activeSort.length} criteria` : '';
+
   const chooseSort = (value) => {
-    onOrderingChange?.(value);
-    setSortOpen(false);
+    // Multi-select: toggling adds/removes a criterion; a field can only have
+    // one direction at a time, so picking one drops the opposite.
+    const field = sortField(value);
+    const next = activeSort.includes(value)
+      ? activeSort.filter((item) => item !== value)
+      : [...activeSort.filter((item) => sortField(item) !== field), value];
+    onOrderingChange?.(next.length ? next : 'position');
   };
 
   return (
@@ -202,30 +242,36 @@ export default function KanbanToolbar({
         <div className="board-menu">
           <button
             type="button"
-            className="board-tool-button"
+            className={`board-tool-button${activeSort.length ? ' is-active' : ''}`}
             aria-expanded={sortOpen}
             onClick={() => { setSortOpen((open) => !open); setFilterOpen(false); }}
           >
-            <UilSort size="14" /> Sort
+            <UilSort size="14" /> Sort{sortButtonLabel ? `: ${sortButtonLabel}` : ''}
           </button>
           {sortOpen && (
-            <div className="board-popover sort-surface" role="menu" aria-label="Sort tasks">
-              {SORT_OPTIONS.map((option) => {
-                const selected = String(filters.ordering || 'position') === option.value;
-                return (
-                  <button
-                    type="button"
-                    key={option.value}
-                    role="menuitemradio"
-                    aria-checked={selected}
-                    className={`sort-option${selected ? ' is-selected' : ''}`}
-                    onClick={() => chooseSort(option.value)}
-                  >
-                    {option.label}
-                    <span className="sort-check" aria-hidden="true">{selected ? '✓' : ''}</span>
-                  </button>
-                );
-              })}
+            <div className="board-popover sort-surface" role="group" aria-label="Sort tasks">
+              {SORT_GROUPS.map((group) => (
+                <div className="filter-section" key={group.title}>
+                  <h4>{group.title}</h4>
+                  <div className="filter-options sort-options">
+                    {group.options.map((option) => {
+                      const selected = activeSort.includes(option.value);
+                      return (
+                        <button
+                          type="button"
+                          key={option.value}
+                          className={`sort-option${selected ? ' is-selected' : ''}`}
+                          aria-pressed={selected}
+                          onClick={() => chooseSort(option.value)}
+                        >
+                          {option.label}
+                          <span className="sort-check" aria-hidden="true">{selected ? '✓' : ''}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

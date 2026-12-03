@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { UilAngleLeft, UilAngleRight, UilCalendarAlt, UilEditAlt, UilTrashAlt, UilPlus, UilArrowRight, UilSearch, UilBars, UilFileAlt, UilUser } from '@iconscout/react-unicons';
 import CalendarGrid from '../components/calendar/CalendarGrid';
@@ -12,6 +12,10 @@ import TaskForm from '../components/tasks/TaskForm';
 import ConfirmModal from '../components/common/ConfirmModal';
 import CalendarEventDetails from '../components/calendar/CalendarEventDetails';
 import { dateKey } from '../utils/dateUtils';
+import { taskIsCompleted } from '../utils/taskStatus';
+import { createEvent, createReminder, deleteEvent, getEvents, updateEvent } from '../api/eventsApi';
+import EventForm from '../components/calendar/EventForm';
+import EventDetails from '../components/calendar/EventDetails';
 
 const CALENDAR_VIEWS = [{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }];
 const HOUR_VIEWS = ['hour', '4hours'];
@@ -21,11 +25,7 @@ const categoryName = (task, categories) => task.category_name || categories.find
 const categoryColor = (task, categories) => task.category_color || task.category?.color || task.category?.color_code ||
   categories.find((item) => String(item.id) === String(task.category_id ?? task.category?.id ?? task.category))?.color ||
   categories.find((item) => String(item.id) === String(task.category_id ?? task.category?.id ?? task.category))?.color_code || '';
-const isDone = (task, statuses) => {
-  const status = task.status_name || task.status?.name || (typeof task.status === 'string' ? task.status : '') ||
-    statuses.find((item) => String(item.id) === String(task.status_id ?? task.status?.id ?? task.status))?.name || '';
-  return ['done', 'completed'].includes(status.trim().toLowerCase());
-};
+const isDone = (task, statuses) => taskIsCompleted(task, statuses);
 export default function PlannerPage() {
   const {
     tasks, overdueTasks, calendarTasks, statuses, categories, priorities, loading, loadTasks, loadCalendarTasks, loadMetadata,
@@ -45,7 +45,12 @@ export default function PlannerPage() {
   const [modalDate, setModalDate] = useState(null);
   const [editingTask, setEditingTask] = useState(null);
   const [taskToDelete, setTaskToDelete] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [eventForm, setEventForm] = useState(null); // { event?, date? }
+  const [eventToDelete, setEventToDelete] = useState(null);
   const [metadataMenu, setMetadataMenu] = useState(null);
+  const handledEventParam = useRef(null);
   const [filters, setFilters] = useState({ search: '', status: '', category: '', priority: '', ordering: 'due_date' });
   const [error, setError] = useState('');
   const filteredTasks = useFilteredTasks(tasks, filters);
@@ -54,8 +59,23 @@ export default function PlannerPage() {
   const calendarTasksByDate = tasksByDate(filteredCalendarTasks.map((task) => ({
     ...task,
     overdue: overdueTaskIds.has(String(task.id)),
+    completed: isDone(task, statuses),
     categoryColor: categoryColor(task, categories),
   })));
+
+  const eventCategoryColor = (event) => {
+    const match = categories.find((item) => String(item.id) === String(event.category_id));
+    return match?.color || '';
+  };
+  const eventsByDate = events.reduce((acc, event) => {
+    const key = event.event_date;
+    if (!key) return acc;
+    (acc[key] ||= []).push({ ...event, categoryColor: eventCategoryColor(event) });
+    return acc;
+  }, {});
+  Object.values(eventsByDate).forEach((list) =>
+    list.sort((a, b) => String(a.start_time || '99:99').localeCompare(String(b.start_time || '99:99')))
+  );
 
   useEffect(() => {
     loadMetadata().catch((requestError) => setError(requestError.message));
@@ -70,6 +90,28 @@ export default function PlannerPage() {
     loadCalendarTasks(calendarView, dateKey(week)).catch((requestError) => setError(requestError.message));
   }, [calendarView, week, loadCalendarTasks]);
 
+  const loadEvents = useCallback(() => {
+    getEvents()
+      .then(setEvents)
+      .catch((requestError) => setError(requestError.message));
+  }, []);
+
+  useEffect(() => {
+    loadEvents();
+  }, [loadEvents]);
+
+  // Deep link from global search: /planner?view=calendar&event={id} jumps to the
+  // event's date and opens its details panel once the events have loaded.
+  const eventParam = searchParams.get('event');
+  useEffect(() => {
+    if (!eventParam || handledEventParam.current === eventParam || !events.length) return;
+    const match = events.find((event) => String(event.id) === String(eventParam));
+    if (!match) return;
+    handledEventParam.current = eventParam;
+    if (match.event_date) goToDate(match.event_date);
+    setSelectedEvent(match);
+  }, [eventParam, events, goToDate]);
+
   const openCreate = (date = todayKey()) => {
     if (!isWithinWindow(date, preferences.schedulingWeeks)) {
       setError(windowError);
@@ -79,13 +121,14 @@ export default function PlannerPage() {
     setEditingTask(null);
     setModalDate(date);
   };
-  const selectCalendarDate = (date) => {
+  const selectCalendarDate = (date, clickTime = null) => {
     if (calendarView === 'month') {
       goToDate(date);
       setCalendarView('day');
       return;
     }
-    openCreate(date);
+    // Open event form instead of task form
+    openEventForm(date, null);
   };
   const openEdit = (task) => { setEditingTask(task); setModalDate(task.due_date || todayKey()); };
   const closeModal = () => { setModalDate(null); setEditingTask(null); };
@@ -127,6 +170,30 @@ export default function PlannerPage() {
     }
   }
 
+  const REMINDER_OFFSETS = { at_time: 0, '10m': 10, '1h': 60, '1d': 1440 };
+
+  /** Best-effort reminder scheduling; the backend rejects past notify_at times. */
+  async function scheduleReminder({ type, taskId, eventId, base, reminders, title }) {
+    if (!base || !reminders || reminders.length === 0) return;
+    await Promise.all(
+      reminders.map((reminder) => {
+        const offset = REMINDER_OFFSETS[reminder];
+        if (offset === undefined) return Promise.resolve();
+        const notifyAt = new Date(new Date(base).getTime() - offset * 60000);
+        if (notifyAt <= new Date()) return Promise.resolve();
+        return createReminder({
+          type,
+          taskId,
+          eventId,
+          notifyAt: notifyAt.toISOString(),
+          title,
+        }).catch(() => {
+          // A past or duplicate reminder must not fail the save itself.
+        });
+      })
+    );
+  }
+
   async function saveTask(rawPayload) {
     if (!isWithinWindow(rawPayload.due_date, preferences.schedulingWeeks)) {
       throw new Error(windowError);
@@ -135,9 +202,64 @@ export default function PlannerPage() {
       ? { ...rawPayload, due_time: snapTime(rawPayload.due_time, preferences.intervals) }
       : rawPayload;
     setError('');
-    if (editingTask) await updateTask(editingTask.id, payload);
-    else await createTask(payload);
+    const saved = editingTask
+      ? await updateTask(editingTask.id, payload)
+      : await createTask(payload);
+    const reminderBase = saved?.due_date
+      ? `${saved.due_date}T${(saved.due_time || rawPayload.due_time || '09:00').slice(0, 5)}:00`
+      : null;
+    await scheduleReminder({
+      type: 'task_reminder',
+      taskId: saved?.id,
+      base: reminderBase,
+      reminders: rawPayload.reminders,
+      title: saved?.title || rawPayload.title,
+    });
     closeModal();
+  }
+
+  const openEventForm = (date = todayKey(), event = null, clickTime = null) => {
+    setEventForm({ date, event, clickTime });
+  };
+
+  async function saveEvent(rawPayload) {
+    setError('');
+    const payload = {
+      title: rawPayload.title.trim(),
+      description: rawPayload.description || '',
+      location: rawPayload.location || '',
+      event_date: rawPayload.event_date,
+      start_time: rawPayload.start_time || null,
+      end_time: rawPayload.end_time || null,
+      category_id: rawPayload.category_id === '' ? null : rawPayload.category_id,
+    };
+    const saved = eventForm?.event?.id
+      ? await updateEvent(eventForm.event.id, payload)
+      : await createEvent(payload);
+    const reminderBase = saved?.event_date
+      ? `${saved.event_date}T${(saved.start_time || '00:00').slice(0, 5)}:00`
+      : null;
+    await scheduleReminder({
+      type: 'event_reminder',
+      eventId: saved?.id,
+      base: reminderBase,
+      reminders: rawPayload.reminders,
+      title: saved?.title || payload.title,
+    });
+    setEventForm(null);
+    loadEvents();
+  }
+
+  async function confirmRemoveEvent() {
+    try {
+      setError('');
+      await deleteEvent(eventToDelete.id);
+      setEventToDelete(null);
+      setSelectedEvent(null);
+      loadEvents();
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   }
 
   async function removeTask(task) {
@@ -167,8 +289,8 @@ export default function PlannerPage() {
         <div className="calendar-head-actions">
           <label className="calendar-granularity">
             <span className="sr-only">Hour detail</span>
-            <select className="calendar-view-select" value={HOUR_VIEWS.includes(calendarView) ? calendarView : ''} onChange={(event) => { if (event.target.value) setCalendarView(event.target.value); }}>
-              <option value="">Hours</option>
+            <select className="calendar-view-select" value={HOUR_VIEWS.includes(calendarView) ? calendarView : ''} onChange={(event) => { setCalendarView(event.target.value || 'week'); }}>
+              <option value="">All day</option>
               <option value="hour">1 hour</option>
               <option value="4hours">4 hours</option>
             </select>
@@ -189,16 +311,17 @@ export default function PlannerPage() {
               </select>
             </label>
           )}
-          <button className="new-task-button" onClick={() => openCreate()}><UilPlus size="16" /> New event</button>
+          <button className="new-task-button" onClick={() => openEventForm()}><UilPlus size="16" /> New event</button>
+          <button className="ghost-button" onClick={() => openCreate()}>New task</button>
         </div>
       </header>
 
       <div className="calendar-toolbar">
         <div className="toolbar-left">
-          <button className="ghost-button" onClick={() => goToDate(todayKey)}>Today</button>
           <button className="round-button" aria-label="Previous period" onClick={() => shiftWeek(-1)}><UilAngleLeft size="18" /></button>
-          <button className="round-button" aria-label="Next period" onClick={() => shiftWeek(1)}><UilAngleRight size="18" /></button>
           <h2><UilCalendarAlt size="18" />{week.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h2>
+          <button className="round-button" aria-label="Next period" onClick={() => shiftWeek(1)}><UilAngleRight size="18" /></button>
+          <button className="ghost-button" onClick={() => goToDate(todayKey)}>Today</button>
         </div>
         <div className="calendar-view-tabs">
           {CALENDAR_VIEWS.map(({ key, label }) => (
@@ -209,8 +332,8 @@ export default function PlannerPage() {
 
       {error && <p className="form-error">{error}</p>}
 
-      <div className={`calendar-stage${selectedTask ? ' with-details' : ''}`}>
-        <CalendarGrid days={days} holidays={holidays} workingHours={calendarSettings.settings.hours} tasksByDate={calendarTasksByDate} onSelectDate={selectCalendarDate} onSelectTask={setSelectedTask} onMoveTask={moveTask} onAdvanceTaskStatus={advanceTaskStatus} statuses={statuses} view={calendarView} selectedHour={selectedHour} selectedBlock={selectedBlock} />
+      <div className={`calendar-stage${selectedTask || selectedEvent ? ' with-details' : ''}`}>
+        <CalendarGrid days={days} holidays={holidays} workingHours={calendarSettings.settings.hours} tasksByDate={calendarTasksByDate} eventsByDate={eventsByDate} onSelectDate={selectCalendarDate} onSelectTask={setSelectedTask} onSelectEvent={setSelectedEvent} onMoveTask={moveTask} onAdvanceTaskStatus={advanceTaskStatus} statuses={statuses} view={calendarView} selectedHour={selectedHour} selectedBlock={selectedBlock} />
         {selectedTask && (
           <CalendarEventDetails
             task={selectedTask}
@@ -219,6 +342,15 @@ export default function PlannerPage() {
             onClose={() => setSelectedTask(null)}
             onEdit={(task) => { setSelectedTask(null); openEdit(task); }}
             onDelete={(task) => { setSelectedTask(null); removeTask(task); }}
+          />
+        )}
+        {selectedEvent && (
+          <EventDetails
+            event={selectedEvent}
+            categories={categories}
+            onClose={() => setSelectedEvent(null)}
+            onEdit={(event) => { setSelectedEvent(null); openEventForm(event.event_date, event); }}
+            onDelete={(event) => { setSelectedEvent(null); setEventToDelete(event); }}
           />
         )}
       </div>
@@ -236,7 +368,9 @@ export default function PlannerPage() {
       </div>
     </section>
   {modalDate && <TaskForm date={modalDate} task={editingTask} statuses={statuses} categories={categories} onClose={closeModal} onSubmit={saveTask} />}
+  {eventForm && <EventForm date={eventForm.date} event={eventForm.event} categories={categories} clickTime={eventForm.clickTime} onClose={() => setEventForm(null)} onSubmit={saveEvent} />}
   {taskToDelete && <ConfirmModal title="Delete task?" message={`Delete "${taskToDelete.title}"?`} onClose={() => setTaskToDelete(null)} onConfirm={confirmRemoveTask} />}
+  {eventToDelete && <ConfirmModal title="Delete event?" message={`Delete "${eventToDelete.title}"?`} onClose={() => setEventToDelete(null)} onConfirm={confirmRemoveEvent} />}
   </div>;
 
   return <div className="workspace-page">

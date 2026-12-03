@@ -261,6 +261,7 @@ export function TaskProvider({ children }) {
       board_id: current.board_id ?? activeBoard?.id,
     };
     if (patch.color !== undefined) payload.color = patch.color;
+    if (patch.is_completed !== undefined) payload.is_completed = patch.is_completed;
 
     const updated = await updateBoardStatus(id, payload);
     const next = { ...current, ...updated, ...payload };

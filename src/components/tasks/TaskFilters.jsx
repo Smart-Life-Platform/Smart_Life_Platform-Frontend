@@ -21,9 +21,9 @@ export default function TaskFilters({ filters, onChange, statuses, categories, p
           {priorities.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
         </select>
         <select aria-label="Sort tasks" value={filters.ordering} onChange={setFilter('ordering')}>
-          <option value="due_date">Sort by date</option>
-          <option value="priority">Sort by priority</option>
-          <option value="created_at">Sort by creation date</option>
+          <option value="due_date">Due date</option>
+          <option value="priority">Priority</option>
+          <option value="created_at">Creation date</option>
           <option value="-created_at">Newest first</option>
         </select>
       </div>
