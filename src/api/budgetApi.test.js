@@ -26,7 +26,7 @@ describe('overview', () => {
   });
 
   it('uses old endpoints only when the deployed backend lacks overview', async () => {
-    apiClient.get.mockResolvedValueOnce({ status: 404 })
+    apiClient.get.mockRejectedValueOnce({ response: { status: 404 } })
       .mockResolvedValueOnce({ data: [] })
       .mockResolvedValueOnce({ data: { income: 0, expense: 0, balance: 0 } });
     expect((await getBudgetOverview('2026-11')).summary.balance).toBe(0);

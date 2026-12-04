@@ -2,7 +2,11 @@ import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import BudgetPage from '../pages/BudgetPage';
 import * as api from '../api/budgetApi';
+import { apiClient } from '../api/apiClient';
 
+jest.mock('../api/apiClient', () => ({
+  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+}));
 jest.mock('../api/budgetApi', () => ({
   getBudgetOverview: jest.fn(), getShoppingLists: jest.fn(), getBudgetRecords: jest.fn(),
   getBudgetSummary: jest.fn(), createBudgetRecord: jest.fn(),
@@ -100,9 +104,16 @@ test('a failed shopping load can be retried without blocking the overview', asyn
 });
 
 test('StrictMode shares the in-flight overview request', async () => {
+  // The request deduplication lives in the real budgetApi module, so this test
+  // exercises it through a mocked apiClient instead of the module mock.
+  api.getBudgetOverview.mockImplementation(jest.requireActual('../api/budgetApi').getBudgetOverview);
+  apiClient.get.mockResolvedValue({
+    data: { categories: [], summary: { income: 100, expense: 0, balance: 100, by_category: [] } },
+  });
   render(<StrictMode><BudgetPage /></StrictMode>);
   await screen.findByText('Income: 100');
-  expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+  expect(apiClient.get).toHaveBeenCalledTimes(1);
+  expect(apiClient.get).toHaveBeenCalledWith('/budget/overview/', expect.objectContaining({ params: expect.anything() }));
 });
 
 test('month changes after bootstrap request totals without reloading categories', async () => {
