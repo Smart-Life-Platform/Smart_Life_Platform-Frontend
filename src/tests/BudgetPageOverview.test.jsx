@@ -1,0 +1,94 @@
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import BudgetPage from '../pages/BudgetPage';
+import * as api from '../api/budgetApi';
+
+jest.mock('@iconscout/react-unicons', () => new Proxy({}, { get: () => () => null }));
+jest.mock('../components/budget/ExpensesChart/ExpensesChart', () => () => null); // recharts не потрібен
+jest.mock('../api/budgetApi', () => ({
+  getBudgetOverview: jest.fn(), getBudgetSummary: jest.fn(), getBudgetRecords: jest.fn(), getShoppingLists: jest.fn(),
+  updateBudgetCategory: jest.fn(), createBudgetRecord: jest.fn(), deleteBudgetRecord: jest.fn(),
+  createShoppingList: jest.fn(), deleteShoppingList: jest.fn(), createShoppingItem: jest.fn(),
+  updateShoppingItem: jest.fn(), setShoppingItemPurchased: jest.fn(), deleteShoppingItem: jest.fn(),
+}));
+
+const key = (offset = 0) => {
+  const d = new Date(new Date().getFullYear(), new Date().getMonth() + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+const category = { id: 1, name: 'Food', type: 'expense', icon: 'basket', color: '#6b5bd2', monthly_limit: 100 };
+const summary = (month, expense = 40) => ({ month, income: 100, expense, balance: 100 - expense, by_category: [{ category_id: 1, total: expense, percent: 100 }] });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  api.getBudgetOverview.mockImplementation(async (month) => ({ categories: [category], summary: summary(month) }));
+  api.getBudgetSummary.mockImplementation(async (month) => summary(month, 55));
+  api.getBudgetRecords.mockResolvedValue([]);
+  api.getShoppingLists.mockResolvedValue([]);
+});
+
+describe('BudgetPage: початкове завантаження', () => {
+  it('Overview робить один запит overview без окремих categories/summary, покупок і транзакцій', async () => {
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+    expect(api.getBudgetOverview).toHaveBeenCalledWith(key());
+    expect(api.getBudgetSummary).not.toHaveBeenCalled();
+    expect(api.getShoppingLists).not.toHaveBeenCalled();
+    expect(api.getBudgetRecords).not.toHaveBeenCalled();
+  });
+
+  it('зміна місяця запитує лише підсумок: категорії вже є', async () => {
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key(-1)));
+    await screen.findByText('Expense Categories');
+    expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it('покупки вантажаться лише на своїй вкладці й один раз', async () => {
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    fireEvent.click(screen.getByRole('button', { name: 'Shopping' }));
+    await screen.findByText('No shopping lists yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shopping' }));
+    await screen.findByText('No shopping lists yet');
+    expect(api.getShoppingLists).toHaveBeenCalledTimes(1);
+  });
+
+  it('помилка показує банер, а Retry повторює overview (і категорії теж)', async () => {
+    api.getBudgetOverview.mockRejectedValueOnce(new Error('Сервер недоступний'));
+    render(<BudgetPage />);
+    await screen.findByText('Сервер недоступний');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('Expense Categories');
+    expect(api.getBudgetOverview).toHaveBeenCalledTimes(2);
+    expect(api.getBudgetSummary).not.toHaveBeenCalled();
+  });
+
+  it('після Retry зі збереженими категоріями знову береться overview, а не лише підсумок', async () => {
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    api.getBudgetSummary.mockRejectedValueOnce(new Error('Збій підсумку'));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    await screen.findByText('Збій підсумку');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(api.getBudgetOverview).toHaveBeenCalledTimes(2));
+  });
+
+  it('транзакція оновлює лише підсумок активного місяця', async () => {
+    api.createBudgetRecord.mockResolvedValue({ id: 9 });
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    await screen.findByText('Add a transaction');
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Category' })[0]);
+    fireEvent.click(screen.getByRole('option', { name: 'Food' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.createBudgetRecord).toHaveBeenCalled());
+    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key()));
+    expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+  });
+});
