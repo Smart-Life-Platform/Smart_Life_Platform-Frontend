@@ -132,6 +132,14 @@ export default function PlannerPage() {
   };
   const openEdit = (task) => { setEditingTask(task); setModalDate(task.due_date || todayKey()); };
   const closeModal = () => { setModalDate(null); setEditingTask(null); };
+  const selectTask = (task) => {
+    setSelectedTask(task);
+    setSelectedEvent(null);
+  };
+  const selectEvent = (event) => {
+    setSelectedEvent(event);
+    setSelectedTask(null);
+  };
 
   async function moveTask(task, dueDate, requestedTime) {
     const dueTime = snapTime(requestedTime, preferences.intervals);
@@ -333,7 +341,7 @@ export default function PlannerPage() {
       {error && <p className="form-error">{error}</p>}
 
       <div className={`calendar-stage${selectedTask || selectedEvent ? ' with-details' : ''}`}>
-        <CalendarGrid days={days} holidays={holidays} workingHours={calendarSettings.settings.hours} tasksByDate={calendarTasksByDate} eventsByDate={eventsByDate} onSelectDate={selectCalendarDate} onSelectTask={setSelectedTask} onSelectEvent={setSelectedEvent} onMoveTask={moveTask} onAdvanceTaskStatus={advanceTaskStatus} statuses={statuses} view={calendarView} selectedHour={selectedHour} selectedBlock={selectedBlock} />
+        <CalendarGrid days={days} holidays={holidays} workingHours={calendarSettings.settings.hours} tasksByDate={calendarTasksByDate} eventsByDate={eventsByDate} onSelectDate={selectCalendarDate} onSelectTask={selectTask} onSelectEvent={selectEvent} onMoveTask={moveTask} onAdvanceTaskStatus={advanceTaskStatus} statuses={statuses} categories={categories} view={calendarView} selectedHour={selectedHour} selectedBlock={selectedBlock} selectedTaskId={selectedTask?.id} selectedEventId={selectedEvent?.id} />
         {selectedTask && (
           <CalendarEventDetails
             task={selectedTask}
