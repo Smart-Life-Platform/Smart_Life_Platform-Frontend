@@ -24,7 +24,6 @@ export const updateBudgetCategory = (id, payload) =>
   apiClient.patch(`/budget/categories/${id}/`, payload, SLOW).then((r) => normalizeCategory(r.data));
 export const deleteBudgetCategory = (id) => apiClient.delete(`/budget/categories/${id}/`, SLOW);
 
-
 export const getBudgetRecords = (params = {}) =>
   apiClient.get('/budget/records/', { params, ...SLOW }).then((r) => list(r.data).map(normalizeRecord));
 export const createBudgetRecord = ({ type, amount, category_id, date, description }) =>
@@ -37,6 +36,28 @@ export const deleteBudgetRecord = (id) => apiClient.delete(`/budget/records/${id
 
 export const getBudgetSummary = (month) =>
   apiClient.get('/budget/summary/', { params: { month }, ...SLOW }).then((r) => normalizeSummary(r.data));
+
+const loadOverview = (month) =>
+  apiClient.get('/budget/overview/', { params: { month }, ...SLOW }).then((r) => ({
+    categories: list(r.data?.categories).map(normalizeCategory),
+    summary: normalizeSummary(r.data?.summary || {}),
+  }));
+
+const isMissingEndpoint = (e) => [404, 405].includes(e?.response?.status ?? e?.status);
+
+const pendingOverview = new Map();
+
+export const getBudgetOverview = (month) => {
+  if (pendingOverview.has(month)) return pendingOverview.get(month);
+  const request = loadOverview(month)
+    .catch((e) => {
+      if (!isMissingEndpoint(e)) throw e;
+      return Promise.all([getBudgetCategories(), getBudgetSummary(month)]).then(([categories, summary]) => ({ categories, summary }));
+    })
+    .finally(() => pendingOverview.delete(month));
+  pendingOverview.set(month, request);
+  return request;
+};
 
 export const getShoppingLists = () =>
   apiClient.get('/budget/shopping-lists/', SLOW).then((r) => list(r.data).map(normalizeShoppingList));

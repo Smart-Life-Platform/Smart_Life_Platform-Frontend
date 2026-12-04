@@ -5,7 +5,7 @@ import '../styles/budget-modals.css';
 import { accounts } from '../components/budget/accounts';
 import { monthKey, monthLabel } from '../components/budget/budgetUtils';
 import {
-  getBudgetCategories, updateBudgetCategory,
+  updateBudgetCategory, getBudgetOverview,
   getBudgetRecords, createBudgetRecord, deleteBudgetRecord, getBudgetSummary,
   getShoppingLists, createShoppingList, deleteShoppingList,
   createShoppingItem, updateShoppingItem, setShoppingItemPurchased, deleteShoppingItem,
@@ -46,6 +46,7 @@ export default function BudgetPage() {
   const [shoppingLoading, setShoppingLoading] = useState(true);
   const shoppingLoadedKey = useRef(null);
   const recordsLoadedKey = useRef(null);
+  const categoriesReady = useRef(false); // категорії вже отримані, тож підсумок можна запитувати окремо
   const [error, setError] = useState('');
   const [baseKey, setBaseKey] = useState(0); // збільшуємо, щоб перезавантажити категорії й покупки
   const [monthReload, setMonthReload] = useState(0); // збільшуємо, щоб перезавантажити записи й підсумок
@@ -53,36 +54,33 @@ export default function BudgetPage() {
   const month = monthKey(date);
   const allDates = filters.dates === 'all';
 
-  // Categories are shared; shopping must not delay the budget overview.
   useEffect(() => {
     let cancelled = false;
-    setBaseLoading(true);
-    getBudgetCategories()
-      .then((cats) => {
-        if (cancelled) return;
-        setCategories(cats);
-      })
-      .catch((e) => !cancelled && setError(e.message))
-      .finally(() => !cancelled && setBaseLoading(false));
-    return () => { cancelled = true; };
-  }, [baseKey]);
-
-  // The overview only needs the summary, not the entire transaction history.
-  useEffect(() => {
-    let cancelled = false;
+    const withCategories = !categoriesReady.current;
+    if (withCategories) setBaseLoading(true);
     setMonthLoading(true);
-    getBudgetSummary(month)
-      .then((sum) => {
+    const request = withCategories
+      ? getBudgetOverview(month)
+      : getBudgetSummary(month).then((sum) => ({ summary: sum }));
+    request
+      .then(({ categories: cats, summary: sum }) => {
         if (cancelled) return;
+        if (cats) {
+          setCategories(cats);
+          categoriesReady.current = true;
+        }
         setSummary(sum);
       })
       .catch((e) => !cancelled && setError(e.message))
-      .finally(() => !cancelled && setMonthLoading(false));
+      .finally(() => {
+        if (cancelled) return;
+        setMonthLoading(false);
+        setBaseLoading(false);
+      });
     return () => { cancelled = true; };
-  }, [month, monthReload]);
+  }, [month, monthReload, baseKey]);
 
   useEffect(() => {
-    // Для «All dates» місяць у ключі не потрібен: зміна місяця не перезавантажує всю історію
     const key = allDates ? `all:${monthReload}` : `${month}:${monthReload}`;
     if (tab !== 'transactions' || recordsLoadedKey.current === key) return undefined;
     let cancelled = false;
@@ -116,6 +114,7 @@ export default function BudgetPage() {
 
   const retry = () => {
     setError('');
+    categoriesReady.current = false; // повторити й категорії, а не лише підсумок
     setBaseKey((k) => k + 1);
     setMonthReload((k) => k + 1);
   };
