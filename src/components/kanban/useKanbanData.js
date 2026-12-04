@@ -25,7 +25,7 @@ const dueBucket = (dueDate) => {
   return '';
 };
 
-const compareTasks = (first, second, ordering) => {
+const compareBy = (first, second, ordering) => {
   const direction = ordering.startsWith('-') ? -1 : 1;
   const field = ordering.replace(/^-/, '');
 
@@ -55,6 +55,17 @@ const compareTasks = (first, second, ordering) => {
     return String(first.title || '').localeCompare(String(second.title || '')) * direction;
   }
 
+  return 0;
+};
+
+/** Ordering may be a single value or an ordered list of criteria. */
+const compareTasks = (first, second, ordering) => {
+  const criteria = (Array.isArray(ordering) ? ordering : [ordering])
+    .filter((value) => value && value !== 'position');
+  for (const criterion of criteria) {
+    const result = compareBy(first, second, criterion);
+    if (result !== 0) return result;
+  }
   return 0;
 };
 

@@ -34,7 +34,7 @@ function SiteLayout() {
   const { user, isAuthenticated, loading } = useAuth();
   useThemeSync();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const isAuthPage = ['/login', '/register', '/auth/callback'].includes(location.pathname);
+  const isAuthPage = ['/login', '/register', '/auth/callback', '/google-calendar/callback'].includes(location.pathname.replace(/\/+$/, ''));
 
   // Login, registration and the OAuth callback are standalone screens: no sidebar, no
   // workspace header, no task store. They used to be drawn inside the workspace shell,
@@ -70,6 +70,7 @@ export default function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
         {/* OAuth callback — must be outside ProtectedRoute so the session can be hydrated first */}
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route path="/google-calendar/callback" element={<GoogleCalendarCallbackPage />} />
         {/* Protected routes */}
         <Route element={<ProtectedRoute />}>
           <Route>
@@ -88,7 +89,6 @@ export default function AppRoutes() {
             <Route path="/ai-assistant" element={<AssistantGate />} />
             <Route path="/automations" element={<NotFoundPage />} />
             <Route path="/knowledge" element={<NotFoundPage />} />
-            <Route path="/google-calendar/callback" element={<GoogleCalendarCallbackPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

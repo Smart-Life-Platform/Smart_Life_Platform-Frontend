@@ -69,7 +69,9 @@
 }
 
 .dropdown-option {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   padding: 8px 10px;
   border: 0;
@@ -80,6 +82,15 @@
   text-align: left;
 }
 
+.dropdown-option-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .dropdown-option:hover {
   background: var(--color-surface-muted);
 }
@@ -88,6 +99,124 @@
   color: var(--color-accent);
   background: var(--color-purple);
   font-weight: 600;
+}
+
+/* ---------- MultiSelect (multiselect dropdown with tags) ---------- */
+.multiselect {
+  position: relative;
+}
+
+.multiselect-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 8px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  font-size: 16px;
+  text-align: left;
+}
+
+.multiselect-trigger:hover {
+  border-color: var(--color-border);
+}
+
+.multiselect-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.multiselect-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--color-accent);
+  background: var(--color-purple);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.multiselect-tag-remove {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: currentColor;
+  background: transparent;
+  cursor: pointer;
+}
+
+.multiselect-tag-remove:hover {
+  opacity: 0.7;
+}
+
+.multiselect-placeholder {
+  color: var(--color-secondary);
+  font-size: 14px;
+}
+
+.multiselect-chevron {
+  color: var(--color-secondary);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.multiselect-panel {
+  position: absolute;
+  z-index: 1200;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 14px 30px var(--color-shadow);
+}
+
+.multiselect-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--color-text-primary);
+  background: transparent;
+  font-size: 14px;
+  text-align: left;
+}
+
+.multiselect-option:hover {
+  background: var(--color-surface-muted);
+}
+
+.multiselect-option.is-selected {
+  color: var(--color-accent);
+  background: var(--color-purple);
+  font-weight: 600;
+}
+
+.multiselect-option-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 /* ---------- Calendar popover ---------- */

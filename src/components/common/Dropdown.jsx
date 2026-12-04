@@ -58,21 +58,27 @@ export default function Dropdown({
 
       {open && (
         <div className={`dropdown-panel ${panelClassName}`.trim()} role="listbox">
-          {options.map((option) => (
-            <button
-              type="button"
-              key={option.value}
-              role="option"
-              aria-selected={String(option.value) === String(value)}
-              className={`dropdown-option${String(option.value) === String(value) ? ' is-selected' : ''}`}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
+          {options.map((option) => {
+            const isSelected = String(option.value) === String(value);
+            return (
+              <button
+                type="button"
+                key={option.value}
+                role="option"
+                aria-selected={isSelected}
+                className={`dropdown-option${isSelected ? ' is-selected' : ''}`}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+              >
+                <span className="dropdown-option-check" aria-hidden="true">
+                  {isSelected && '✓'}
+                </span>
+                {option.label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

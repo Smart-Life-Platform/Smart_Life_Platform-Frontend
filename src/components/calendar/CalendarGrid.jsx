@@ -40,8 +40,14 @@ function taskTop(task, view = 'day', selectedHour = 0, selectedBlock = 0) {
   return `${Math.max(0, Math.min(range - 1, hours * 60 + minutes - start)) / range * 100}%`;
 }
 
-function taskLeft(lane = 0) {
-  return `calc(${lane * 150}px + 8px)`;
+function taskLeftPercent(lane = 0, laneCount = 1) {
+  if (laneCount === 1) return '8px';
+  return `calc(${lane * 100 / laneCount}% + 8px)`;
+}
+
+function taskRightPercent(lane = 0, laneCount = 1) {
+  if (laneCount === 1) return '8px';
+  return `calc(${(laneCount - lane - 1) * 100 / laneCount}% + 8px)`;
 }
 
 function formatTime(totalMinutes) {
@@ -143,35 +149,176 @@ function dateTimePreview(active, over) {
   };
 }
 
-function DraggableTask({ task, onSelectTask, onAdvanceTaskStatus, canAdvance, lane, laneCount, compact, timeline, view, selectedHour, selectedBlock }) {
+function eventStartMinutes(event) {
+  const [hours, minutes] = (event.start_time || '09:00').split(':').map(Number);
+  return (hours || 0) * 60 + (minutes || 0);
+}
+
+function eventTimeLabel(event) {
+  const start = (event.start_time || '').slice(0, 5);
+  const end = (event.end_time || '').slice(0, 5);
+  if (start && end) return `${start}–${end}`;
+  return start || 'All day';
+}
+
+function priorityLabel(priority) {
+  if (priority === 'high') return 'High priority';
+  if (priority === 'low') return 'Low priority';
+  return 'Normal priority';
+}
+
+function formatDueDate(dueDate) {
+  if (!dueDate) return '';
+  const date = new Date(dueDate);
+  const now = new Date();
+  const month = date.toLocaleDateString('en-US', { month: 'short' });
+  const day = date.getDate();
+  const year = date.getFullYear();
+  const currentYear = now.getFullYear();
+  return year !== currentYear ? `${month} ${day}, ${year}` : `${month} ${day}`;
+}
+
+function EventChip({ event, compact, lane, laneCount, timeline, view, selectedHour, selectedBlock, onSelectEvent, categories = [], selectedEventId = null }) {
+  const singleLane = laneCount === 1;
+  const style = {
+    top: compact ? `${lane * 24 + 6}px` : taskTop({ due_time: event.start_time || '09:00' }, view, selectedHour, selectedBlock),
+    left: timeline
+      ? (singleLane ? '8px' : taskLeftPercent(lane, laneCount))
+      : (singleLane ? '5px' : `calc(${lane * 100 / laneCount}% + 5px)`),
+    '--event-color': event.categoryColor || 'var(--color-blue)',
+    right: timeline ? (singleLane ? '8px' : taskRightPercent(lane, laneCount)) : (singleLane ? '5px' : `calc(${(laneCount - lane - 1) * 100 / laneCount}% + 5px)`),
+  };
+
+  const categoryId = event.category_id ?? event.category?.id ?? event.category;
+  const category = categories.find((item) => String(item.id) === String(categoryId));
+  const categoryName = category?.name || event.category_name || '';
+  const isSelected = String(event.id) === String(selectedEventId);
+
+  return <span
+    role="button"
+    tabIndex="0"
+    title={event.title}
+    className={`calendar-event${compact ? ' compact-event' : ''}${isSelected ? ' selected' : ''}`}
+    style={style}
+    onClick={(clickEvent) => { clickEvent.stopPropagation(); onSelectEvent?.(event); }}
+    onKeyDown={(keyEvent) => {
+      if (keyEvent.key === 'Enter') {
+        keyEvent.stopPropagation();
+        onSelectEvent?.(event);
+      }
+    }}
+  >
+    {compact && (
+      <>
+        <span className="calendar-event-title">{calendarTitle(event.title)}</span>
+        <small className="calendar-event-time">{eventTimeLabel(event)}</small>
+      </>
+    )}
+    {!compact && view === 'day' && (
+      <>
+        <div className="calendar-event-header">
+          <span className="calendar-event-title">{event.title}</span>
+        </div>
+        <div className="calendar-event-footer">
+          <div className="calendar-event-footer-left">
+            <span className="calendar-event-time">{eventTimeLabel(event)}</span>
+            {categoryName && <span className="calendar-event-category">{categoryName}</span>}
+            <span className="calendar-event-type">Event</span>
+          </div>
+        </div>
+      </>
+    )}
+    {!compact && view !== 'day' && (
+      <>
+        <span className="calendar-event-title">{calendarTitle(event.title)}</span>
+        <small className="calendar-event-time">{eventTimeLabel(event)}</small>
+      </>
+    )}
+  </span>;
+}
+
+function DraggableTask({ task, onSelectTask, onAdvanceTaskStatus, canAdvance, lane, laneCount, compact, timeline, view, selectedHour, selectedBlock, categories = [], statuses = [], selectedTaskId = null }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: String(task.id) });
+  const singleLane = laneCount === 1;
   const style = {
     top: compact ? `${lane * 24 + 6}px` : timeline ? taskTop(task, view, selectedHour, selectedBlock) : taskTop(task),
     left: timeline
-      ? taskLeft(lane)
-      : `calc(${lane * 100 / laneCount}% + 5px)`,
+      ? (singleLane ? '8px' : taskLeftPercent(lane, laneCount))
+      : (singleLane ? '5px' : `calc(${lane * 100 / laneCount}% + 5px)`),
     '--category-color': task.categoryColor || '#e8e8ff',
-    right: timeline ? undefined : `calc(${(laneCount - lane - 1) * 100 / laneCount}% + 5px)`,
+    right: timeline ? (singleLane ? '8px' : taskRightPercent(lane, laneCount)) : (singleLane ? '5px' : `calc(${(laneCount - lane - 1) * 100 / laneCount}% + 5px)`),
     transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
     opacity: isDragging ? 0.6 : 1,
   };
 
-  return <span ref={setNodeRef} role="button" tabIndex="0" title={task.title} className={`calendar-task${compact ? ' compact-task' : ''}${timeline ? ' timeline-task' : ''}${task.overdue ? ' overdue' : ''} status-${task.status_id ?? task.status?.id ?? task.status ?? 'unknown'} priority-${task.priority || 'medium'}`}
+  const categoryId = task.category_id ?? task.category?.id ?? task.category;
+  const category = categories.find((item) => String(item.id) === String(categoryId));
+  const categoryName = category?.name || task.category_name || '';
+  const statusId = task.status_id ?? task.status?.id ?? task.status;
+  const status = statuses.find((item) => String(item.id) === String(statusId));
+  const statusName = status?.name || task.status_name || '';
+  const isDone = task.completed || statusName.toLowerCase() === 'done';
+  const isInProgress = statusName.toLowerCase() === 'in progress';
+  const isSelected = String(task.id) === String(selectedTaskId);
+
+  return <span ref={setNodeRef} role="button" tabIndex="0" title={task.title} className={`calendar-task${compact ? ' compact-task' : ''}${timeline ? ' timeline-task' : ''}${task.overdue ? ' overdue' : ''}${task.completed ? ' is-completed' : ''}${isDone ? ' is-done' : ''}${isInProgress ? ' is-in-progress' : ''}${isSelected ? ' selected' : ''} status-${task.status_id ?? task.status?.id ?? task.status ?? 'unknown'} priority-${task.priority || 'medium'}`}
     style={style} {...listeners} {...attributes} onClick={(event) => { event.stopPropagation(); onSelectTask(task); }} onKeyDown={(event) => {
       if (event.key === 'Enter') {
         event.stopPropagation();
         onSelectTask(task);
       }
-    }}><span className={`priority-marker priority-${task.priority || 'medium'}`} aria-label={`${task.priority || 'medium'} priority`}>{priorityIcon(task.priority)}</span>
-    <span className="calendar-task-title">{calendarTitle(task.title)}</span>{canAdvance && !compact && <button type="button" className="task-status-button" aria-label="Move to next status" title="Next status" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
-      event.stopPropagation();
-      onAdvanceTaskStatus(task);
-    }}>›</button>}<small>{(task.due_time || '09:00').slice(0, 5)}</small></span>;
+    }}>
+    {compact && (
+      <>
+        <span className={`priority-marker priority-${task.priority || 'medium'}`} aria-label={`${task.priority || 'medium'} priority`}>{priorityIcon(task.priority)}</span>
+        <span className="calendar-task-title">{calendarTitle(task.title)}</span>
+        <small className="calendar-task-time">{(task.due_time || '09:00').slice(0, 5)}</small>
+      </>
+    )}
+    {!compact && view === 'day' && (
+      <>
+        <div className="calendar-task-header">
+          <span className={`calendar-task-title${isDone ? ' is-done' : ''}`}>{task.title}</span>
+          {statusName && <span className="calendar-task-status">{statusName}</span>}
+        </div>
+        <div className="calendar-task-footer">
+          <div className="calendar-task-footer-left">
+            <span className="calendar-task-time">{(task.due_time || '09:00').slice(0, 5)}</span>
+            {categoryName && <span className="calendar-task-category">{categoryName}</span>}
+            <span className="calendar-task-type">Task</span>
+          </div>
+          <div className="calendar-task-footer-right">
+            <span className="calendar-task-priority">{priorityLabel(task.priority)}</span>
+            {task.due_date && <span className="calendar-task-due">{formatDueDate(task.due_date)}</span>}
+          </div>
+        </div>
+      </>
+    )}
+    {!compact && view !== 'day' && (
+      <>
+        <span className="calendar-task-title">{calendarTitle(task.title)}</span>
+        <small className="calendar-task-time">{(task.due_time || '09:00').slice(0, 5)}</small>
+      </>
+    )}
+  </span>;
 }
 
-function DayColumn({ day, tasks, workingHours, holidayNames = [], onSelectDate, onSelectTask, onAdvanceTaskStatus, statuses, dropHour, timeSlots, hourStep, compact, timeline, view, selectedHour, selectedBlock }) {
+function DayColumn({ day, tasks, events = [], workingHours, holidayNames = [], onSelectDate, onSelectTask, onSelectEvent, onAdvanceTaskStatus, statuses, categories, dropHour, timeSlots, hourStep, compact, timeline, view, selectedHour, selectedBlock, viewedMonth, selectedTaskId = null, selectedEventId = null }) {
   const key = dateKey(day);
+  const outsideMonth = compact && viewedMonth != null && day.getMonth() !== viewedMonth;
   const { isOver, setNodeRef } = useDroppable({ id: key, data: { date: key, axis: 'vertical', view, selectedHour, selectedBlock } });
+
+  const handleTimelineClick = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const clickY = event.clientY - rect.top;
+    const rangeMinutes = view === 'hour' ? 60 : view === '4hours' ? 240 : HOURS_IN_DAY * 60;
+    const offset = view === 'hour' ? selectedHour * 60 : view === '4hours' ? selectedBlock * 240 : 0;
+    const clickedMinutes = Math.floor((clickY / rect.height) * rangeMinutes) + offset;
+    const hour = Math.floor(clickedMinutes / 60);
+    const minute = clickedMinutes % 60;
+    const clickTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    onSelectDate(key, clickTime);
+  };
 
   if (timeline) return <div ref={setNodeRef} className={`day-timeline${isOver ? ' drag-over' : ''}`}>
     <div className="timeline-hours">{timeSlots.map((value) => {
@@ -179,34 +326,44 @@ function DayColumn({ day, tasks, workingHours, holidayNames = [], onSelectDate, 
       const minute = value % 60;
       return <span className={minute % 10 === 0 ? 'timeline-major' : ''} key={value}>{formatTime(hour * 60 + minute)}</span>;
     })}</div>
-    <div className="timeline-tasks" onClick={() => onSelectDate(key)}>
+    <div className="timeline-tasks" onClick={handleTimelineClick}>
       <HoursBands bands={hoursBands(day, workingHours, view === 'hour' ? selectedHour * 60 : view === '4hours' ? selectedBlock * 240 : 0, view === 'hour' ? 60 : view === '4hours' ? 240 : HOURS_IN_DAY * 60)} />
       {isToday(day) && currentTimePosition(view, selectedHour, selectedBlock) && <span className="current-time-line" style={{ top: currentTimePosition(view, selectedHour, selectedBlock) }} aria-label="Current time" />}
       {tasks.map((task) => {
         const taskHour = Number((task.due_time || '09:00').slice(0, 2));
         const overlapping = tasks.filter((item) => Number((item.due_time || '09:00').slice(0, 2)) === taskHour);
-        return <DraggableTask key={task.id} task={task} lane={overlapping.indexOf(task)} laneCount={overlapping.length} timeline view={view} selectedHour={selectedHour} selectedBlock={selectedBlock} onSelectTask={onSelectTask} onAdvanceTaskStatus={onAdvanceTaskStatus}
+        return <DraggableTask key={task.id} task={task} lane={overlapping.indexOf(task)} laneCount={overlapping.length} timeline view={view} selectedHour={selectedHour} selectedBlock={selectedBlock} onSelectTask={onSelectTask} onAdvanceTaskStatus={onAdvanceTaskStatus} categories={categories} statuses={statuses} selectedTaskId={selectedTaskId}
         canAdvance={statuses.findIndex((status) => String(status.id) === String(task.status_id ?? task.status?.id ?? task.status)) < statuses.length - 1} />;
+      })}
+      {events.map((event) => {
+        const eventHour = Math.floor(eventStartMinutes(event) / 60);
+        const overlapping = events.filter((item) => Math.floor(eventStartMinutes(item) / 60) === eventHour);
+        return <EventChip key={`event-${event.id}`} event={event} lane={overlapping.indexOf(event)} laneCount={overlapping.length} timeline view={view} selectedHour={selectedHour} selectedBlock={selectedBlock} onSelectEvent={onSelectEvent} categories={categories} selectedEventId={selectedEventId} />;
       })}
     </div>
   </div>;
 
-  return <button ref={setNodeRef} className={`day-column${compact ? ' month-day' : ''}${compact && isToday(day) ? ' today' : ''}${holidayNames.length ? ' is-holiday' : ''}${isOver ? ' drag-over' : ''}`} onClick={() => onSelectDate(key)}>{holidayNames.length > 0 && <span className={`holiday-badge${compact ? ' in-month' : ''}`} title={holidayNames.join(', ')}>{holidayNames[0]}</span>}
+  return <button ref={setNodeRef} className={`day-column${compact ? ' month-day' : ''}${compact && isToday(day) ? ' today' : ''}${!compact && isToday(day) ? ' is-today' : ''}${outsideMonth ? ' outside-month' : ''}${holidayNames.length ? ' is-holiday' : ''}${isOver ? ' drag-over' : ''}`} onClick={() => onSelectDate(key)}>{holidayNames.length > 0 && <span className={`holiday-badge${compact ? ' in-month' : ''}`} title={holidayNames.join(', ')}>{holidayNames[0]}</span>}
     {!compact && <HoursBands bands={hoursBands(day, workingHours, 0, HOURS_IN_DAY * 60)} />}
     {dropHour !== null && <span className="drop-hour-indicator" style={{ '--drop-hour': dropHour / hourStep, '--hour-step': hourStep }} aria-hidden="true" />}
     {compact && <span className="month-day-number">{day.getDate()}</span>}
-    {compact && tasks.length > 0 && <span className="month-task-count">{tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}</span>}
+    {compact && (tasks.length + events.length) > 0 && <span className="month-task-count">{tasks.length + events.length === 1 ? '1 item' : `${tasks.length + events.length} items`}</span>}
     {tasks.slice(0, compact ? 4 : tasks.length).map((task, index) => {
       const taskHour = Number((task.due_time || '09:00').slice(0, 2));
       const sameHour = tasks.filter((item) => Number((item.due_time || '09:00').slice(0, 2)) === taskHour);
-      return <DraggableTask key={task.id} task={task} compact={compact} lane={sameHour.indexOf(task)} laneCount={sameHour.length} onSelectTask={onSelectTask} onAdvanceTaskStatus={onAdvanceTaskStatus}
+      return <DraggableTask key={task.id} task={task} compact={compact} lane={sameHour.indexOf(task)} laneCount={sameHour.length} onSelectTask={onSelectTask} onAdvanceTaskStatus={onAdvanceTaskStatus} categories={categories} statuses={statuses} selectedTaskId={selectedTaskId}
         canAdvance={statuses.findIndex((status) => String(status.id) === String(task.status_id ?? task.status?.id ?? task.status)) < statuses.length - 1} />;
     })}
-    {compact && tasks.length > 4 && <span className="month-more">...</span>}
+    {(compact ? events.slice(0, Math.max(0, 4 - Math.min(tasks.length, 4))) : events).map((event) => {
+      const eventHour = Math.floor(eventStartMinutes(event) / 60);
+      const sameHour = events.filter((item) => Math.floor(eventStartMinutes(item) / 60) === eventHour);
+      return <EventChip key={`event-${event.id}`} event={event} compact={compact} lane={sameHour.indexOf(event)} laneCount={sameHour.length} onSelectEvent={onSelectEvent} categories={categories} selectedEventId={selectedEventId} />;
+    })}
+    {compact && tasks.length + events.length > 4 && <span className="month-more">+{tasks.length + events.length - 4} more</span>}
   </button>;
 }
 
-export default function CalendarGrid({ days, tasksByDate, workingHours, holidays = {}, onSelectDate, onSelectTask, onMoveTask, onAdvanceTaskStatus, statuses, view = 'week', selectedHour = 9, selectedBlock = 0 }) {
+export default function CalendarGrid({ days, tasksByDate, eventsByDate = {}, workingHours, holidays = {}, onSelectDate, onSelectTask, onSelectEvent, onMoveTask, onAdvanceTaskStatus, statuses, categories = [], view = 'week', selectedHour = 9, selectedBlock = 0, selectedTaskId = null, selectedEventId = null }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const timeZone = getUserTimeZone();
   const timeZoneLabel = getTimeZoneLabel(timeZone);
@@ -223,6 +380,7 @@ export default function CalendarGrid({ days, tasksByDate, workingHours, holidays
       : Array.from({ length: HOURS_IN_DAY / hourStep }, (_, index) => index * hourStep);
   const timeline = view === 'hour' || view === '4hours' || view === 'day';
   const compact = view === 'month';
+  const viewedMonth = compact ? days.find((day) => day.getDate() === 1)?.getMonth() ?? null : null;
 
   function handleDragStart({ active }) {
     setDraggedTask(taskById.get(String(active.id)) || null);
@@ -248,7 +406,7 @@ export default function CalendarGrid({ days, tasksByDate, workingHours, holidays
     <div className="calendar">
       <div className="timezone">{timeZoneLabel}</div>
       {timeline && (holidays[dateKey(days[0])] || []).length > 0 && <div className="holiday-banner">{holidays[dateKey(days[0])].join(', ')}</div>}
-      {!timeline && <div className={`day-headings calendar-view-${view}`}>{(view === 'month' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : days).map((day) => typeof day === 'string'
+      {!timeline && <div className={`day-headings calendar-view-${view}`}>{(view === 'month' ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : days).map((day) => typeof day === 'string'
         ? <div key={day} className="day-heading"><span>{day}</span></div>
         : <div key={dateKey(day)} className={`day-heading${isToday(day) ? ' is-today' : ''}`}><span>{day.toLocaleDateString('en-US', { weekday: 'short' })}</span><b>{day.getDate()}</b></div>)}</div>}
       <div className="calendar-body">
@@ -264,20 +422,31 @@ export default function CalendarGrid({ days, tasksByDate, workingHours, holidays
                   return hour >= selectedBlock * 4 && hour < (selectedBlock + 1) * 4;
                 })
               : tasksByDate[key] || [];
-            return <DayColumn key={key} day={day} tasks={dayTasks} workingHours={workingHours} holidayNames={holidays[key] || []} onSelectDate={onSelectDate} onSelectTask={onSelectTask}
-              onAdvanceTaskStatus={onAdvanceTaskStatus} statuses={statuses}
+            const dayEvents = view === 'hour'
+              ? (eventsByDate[key] || []).filter((event) => Math.floor(eventStartMinutes(event) / 60) === selectedHour)
+              : view === '4hours'
+                ? (eventsByDate[key] || []).filter((event) => {
+                  const hour = Math.floor(eventStartMinutes(event) / 60);
+                  return hour >= selectedBlock * 4 && hour < (selectedBlock + 1) * 4;
+                })
+              : eventsByDate[key] || [];
+            return <DayColumn key={key} day={day} tasks={dayTasks} events={dayEvents} workingHours={workingHours} holidayNames={holidays[key] || []} onSelectDate={onSelectDate} onSelectTask={onSelectTask} onSelectEvent={onSelectEvent}
+              onAdvanceTaskStatus={onAdvanceTaskStatus} statuses={statuses} categories={categories}
               dropHour={dragPreview?.date === key ? dragPreview.hour : null} timeSlots={timeSlots} hourStep={hourStep}
-              compact={compact} timeline={timeline} view={view} selectedHour={selectedHour} selectedBlock={selectedBlock} />;
+              compact={compact} timeline={timeline} view={view} selectedHour={selectedHour} selectedBlock={selectedBlock} viewedMonth={viewedMonth} selectedTaskId={selectedTaskId} selectedEventId={selectedEventId} />;
           })}
         </div>
       </div>
+      <DragOverlay>
+        {draggedTask && (
+          <div className="calendar-task" style={{ position: 'relative', cursor: 'grabbing' }}>
+            <span className={`priority-marker priority-${draggedTask.priority || 'medium'}`}>{priorityIcon(draggedTask.priority)}</span>
+            <span className="calendar-task-title">{calendarTitle(draggedTask.title)}</span>
+            <small>{(draggedTask.due_time || '09:00').slice(0, 5)}</small>
+          </div>
+        )}
+      </DragOverlay>
     </div>
-    <DragOverlay>
-      {draggedTask && <div className="calendar-drag-preview">
-        <strong>{calendarTitle(draggedTask.title)}</strong>
-        {dragPreview && <span>{dragPreview.date} · {dragPreview.time}</span>}
-      </div>}
-    </DragOverlay>
     </DndContext>
   );
 }

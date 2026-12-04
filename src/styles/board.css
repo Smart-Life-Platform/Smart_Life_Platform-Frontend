@@ -49,9 +49,9 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 9px 12px;
+  padding: 10px 16px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--color-surface);
   background: var(--color-accent);
   font-size: 16px;
@@ -91,10 +91,12 @@
   gap: 13px;
   margin-left: auto;
   color: var(--color-secondary);
-  font-size: 9px;
+  font-size: 13px;
 }
 
-.board-tools button {
+/* Only the toolbar trigger buttons — popover contents (.filter-option,
+   .sort-option, .filter-apply) must keep their own styling. */
+.board-tools > .board-menu > button {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -115,8 +117,8 @@
   color: var(--color-secondary);
   background: var(--color-surface);
   font-family: inherit;
-  font-size: 9px;
-  line-height: 24px;
+  font-size: 13px;
+  line-height: 22px;
 }
 
 .board-tools select {
@@ -148,7 +150,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 4px 8px;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .column-heading b {
@@ -525,7 +527,7 @@
 .column-heading {
   gap: 7px;
   padding: 0 3px 10px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .column-heading strong {
@@ -563,7 +565,7 @@
   margin-top: 9px;
   padding: 8px 6px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 16px;
   text-align: left;
   color: var(--color-grafite);
 }
@@ -923,7 +925,7 @@
 .filter-section h4 {
   margin: 0 0 6px;
   color: var(--color-secondary);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -942,7 +944,7 @@
   border-radius: 6px;
   color: var(--color-text-primary);
   background: transparent;
-  font-size: 10px;
+  font-size: 13px;
   text-align: left;
 }
 
@@ -983,7 +985,7 @@
   border: 0;
   color: var(--color-secondary);
   background: transparent;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .filter-reset:hover {
@@ -995,11 +997,11 @@
   min-width: 0;
   padding: 0 12px;
   border-radius: 8px;
-  font-size: 10px;
+  font-size: 16px;
 }
 
 .sort-surface {
-  width: 250px;
+  width: 300px;
 }
 
 .sort-option {
@@ -1013,8 +1015,9 @@
   border-radius: 6px;
   color: var(--color-text-primary);
   background: transparent;
-  font-size: 10px;
+  font-size: 13px;
   text-align: left;
+  line-height: 22px;
 }
 
 .sort-option:hover {

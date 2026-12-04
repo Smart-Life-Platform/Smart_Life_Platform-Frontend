@@ -1,4 +1,10 @@
 export const OAUTH_CALLBACK_PATH = '/auth/callback';
+export const GOOGLE_CALENDAR_CALLBACK_PATH = '/google-calendar/callback';
+
+export function shouldDetectAuthSession(location = typeof window === 'undefined' ? null : window.location) {
+  // Calendar codes belong to our backend, not to Supabase Auth.
+  return location?.pathname?.replace(/\/+$/, '') !== GOOGLE_CALENDAR_CALLBACK_PATH;
+}
 
 /**
  * Public origin the app is opened from.

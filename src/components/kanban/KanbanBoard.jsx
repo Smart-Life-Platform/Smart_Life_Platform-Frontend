@@ -41,13 +41,17 @@ export default function KanbanBoard({
   const [dragged, setDragged] = useState(null);
   const [liveColumns, setLiveColumns] = useState(columns);
 
-  // Auto-move task to last column when all subtasks are complete
+  // Auto-move task to the completed column when all subtasks are complete.
+  // The completed column is the status flagged `is_completed`, not simply the
+  // last one — boards may place it anywhere or name it "Resolved"/"Archived".
   const handleAllSubtasksComplete = (taskId) => {
-    const lastColumn = liveColumns[liveColumns.length - 1];
-    if (lastColumn) {
+    const completedColumn =
+      liveColumns.find((column) => column.is_completed) ||
+      liveColumns[liveColumns.length - 1];
+    if (completedColumn) {
       const task = tasks.find((t) => String(t.id) === String(taskId));
       if (task) {
-        onTaskStatusChange?.(taskId, lastColumn, task);
+        onTaskStatusChange?.(taskId, completedColumn, task);
       }
     }
   };
@@ -259,7 +263,7 @@ export default function KanbanBoard({
             readOnly={readOnly}
             canMoveLeft={index > 0}
             canMoveRight={index < liveColumns.length - 1}
-            isLastColumn={index === liveColumns.length - 1}
+            isLastColumn={index === liveColumns.length - 1 || Boolean(status.is_completed)}
             onRenameColumn={onRenameColumn}
             onChangeColumnColor={onChangeColumnColor}
             onMoveColumn={onMoveColumn}
