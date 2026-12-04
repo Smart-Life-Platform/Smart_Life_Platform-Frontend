@@ -3,10 +3,10 @@ import BudgetPage from '../pages/BudgetPage';
 import * as api from '../api/budgetApi';
 
 jest.mock('../api/budgetApi', () => ({
-  getBudgetCategories: jest.fn(), getShoppingLists: jest.fn(), getBudgetRecords: jest.fn(),
+  getBudgetOverview: jest.fn(), getShoppingLists: jest.fn(), getBudgetRecords: jest.fn(),
   getBudgetSummary: jest.fn(), createBudgetRecord: jest.fn(),
   updateBudgetCategory: jest.fn(), deleteBudgetRecord: jest.fn(), createShoppingList: jest.fn(),
-  deleteShoppingList: jest.fn(), createShoppingItem: jest.fn(),
+  deleteShoppingList: jest.fn(), createShoppingItem: jest.fn(), updateShoppingItem: jest.fn(),
   setShoppingItemPurchased: jest.fn(), deleteShoppingItem: jest.fn(),
 }));
 jest.mock('../components/budget/ExpensesChart/ExpensesChart', () => () => <div>Chart</div>);
@@ -16,20 +16,22 @@ jest.mock('../components/budget/TransactionForm/TransactionForm', () => ({ onAdd
   <button onClick={() => onAdd({ amount: 5 })}>Save transaction</button>);
 jest.mock('../components/budget/TransactionList/TransactionList', () => ({ records }) => <p>Records: {records.length}</p>);
 
+const overview = (income, categories = []) => ({ categories, summary: { income, expense: 0, by_category: [] } });
+
 beforeEach(() => {
   jest.resetAllMocks();
-  api.getBudgetCategories.mockResolvedValue([]);
+  api.getBudgetOverview.mockResolvedValue(overview(100));
   api.getBudgetSummary.mockResolvedValue({ income: 100, expense: 0, by_category: [] });
   api.getBudgetRecords.mockResolvedValue([]);
   api.getShoppingLists.mockResolvedValue([]);
 });
 
-test('overview only requests categories and summary; shopping cannot delay it', async () => {
+test('overview makes a single initial request; shopping cannot delay it', async () => {
   api.getShoppingLists.mockReturnValue(new Promise(() => {}));
   render(<BudgetPage />);
   await screen.findByText('Income: 100');
-  expect(api.getBudgetCategories).toHaveBeenCalledTimes(1);
-  expect(api.getBudgetSummary).toHaveBeenCalledTimes(1);
+  expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+  expect(api.getBudgetSummary).not.toHaveBeenCalled();
   expect(api.getShoppingLists).not.toHaveBeenCalled();
   expect(api.getBudgetRecords).not.toHaveBeenCalled();
 });
@@ -55,20 +57,31 @@ test('transaction mutations refresh summary and active transaction history', asy
   await screen.findByText('Records: 0');
   fireEvent.click(screen.getByRole('button', { name: 'Save transaction' }));
   await waitFor(() => expect(api.getBudgetRecords).toHaveBeenCalledTimes(2));
-  expect(api.getBudgetSummary).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledTimes(1));
+  expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
   expect(api.getShoppingLists).not.toHaveBeenCalled();
 });
 
-test('a slow summary for a previous month cannot overwrite the selected month', async () => {
+test('a slow response for a previous month cannot overwrite the selected month', async () => {
   let finishOld;
-  api.getBudgetSummary.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
-    .mockResolvedValueOnce({ income: 200, expense: 0, by_category: [] });
+  api.getBudgetOverview.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+    .mockResolvedValueOnce(overview(200));
   render(<BudgetPage />);
   fireEvent.click(screen.getByLabelText('Next month'));
   await screen.findByText('Income: 200');
-  await act(async () => { finishOld({ income: 999, expense: 0, by_category: [] }); });
+  await act(async () => { finishOld(overview(999)); });
   expect(screen.queryByText('Income: 999')).not.toBeInTheDocument();
   expect(api.getBudgetRecords).not.toHaveBeenCalled();
+});
+
+test('after categories are loaded, a month change requests only the summary', async () => {
+  api.getBudgetSummary.mockResolvedValue({ income: 300, expense: 0, by_category: [] });
+  render(<BudgetPage />);
+  await screen.findByText('Income: 100');
+  fireEvent.click(screen.getByLabelText('Next month'));
+  await screen.findByText('Income: 300');
+  expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
+  expect(api.getBudgetSummary).toHaveBeenCalledTimes(1);
 });
 
 test('a failed shopping load can be retried without blocking the overview', async () => {
