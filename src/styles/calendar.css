@@ -3,7 +3,7 @@
     --color-calendar-grid: #e7e7ec;
     --color-calendar-grid-minor: #efeff3;
     --color-calendar-grid-major: #e2e2e8;
-    --color-calendar-now: #ac6c7e;
+    --color-calendar-now: var(--color-red);
     --cal-accent-text: var(--color-accent);
 }
 
@@ -12,7 +12,7 @@
     --color-calendar-grid: #3d3d4c;
     --color-calendar-grid-minor: #33333f;
     --color-calendar-grid-major: #4a4a5e;
-    --color-calendar-now: #ac6c7e;
+    --color-calendar-now: #ff6b6b;
     --color-accent: #7160d0;
     --color-accent-subtle: #342f50;
     --cal-accent-text: #b4a6ff;
@@ -200,7 +200,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 1px;
+    height: 2px;
     background: var(--color-calendar-now);
     z-index: 4;
     pointer-events: none;
@@ -209,7 +209,7 @@
 .current-time-line::before {
     content: '';
     position: absolute;
-    top: -3px;
+    top: -2.5px;
     left: -4px;
     width: 7px;
     height: 7px;
@@ -322,7 +322,7 @@
 
 .calendar-task.week-view .calendar-task-title {
     font-size: 13px;
-    font-weight: 400;
+    font-weight: 600;
     overflow: visible;
     overflow-wrap: anywhere;
     text-overflow: clip;
