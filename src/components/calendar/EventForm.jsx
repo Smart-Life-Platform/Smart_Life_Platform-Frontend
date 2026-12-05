@@ -6,6 +6,7 @@ import DateField from '../common/DateField';
 
 const REMINDERS = [
   { value: 'at_time', label: 'At start time' },
+  { value: '15m', label: '15 minutes before' },
   { value: '10m', label: '10 minutes before' },
   { value: '1h', label: '1 hour before' },
   { value: '1d', label: '1 day before' },
@@ -29,7 +30,7 @@ export default function EventForm({ date, event, categories = [], onClose, onSub
     start_time: toTimeInput(event?.start_time) || '',
     end_time: clickTime || toTimeInput(event?.end_time) || '',
     category_id: event?.category_id ?? '',
-    reminders: [],
+    reminders: Array.isArray(event?.reminders) ? event.reminders : ['15m'],
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);

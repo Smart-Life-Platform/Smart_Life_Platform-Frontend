@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Header from '../components/layout/Header';
 
@@ -63,7 +63,8 @@ test('a board of the user shared with other people is a public space', () => {
   const { container } = renderSidebar();
 
   expect(switcherText(container)).toEqual({ space: 'Public space', board: 'Marketing' });
-  expect(container.querySelector('optgroup[label="Public space"]')).not.toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Select board (Public space)' }));
+  expect(screen.getByRole('group', { name: 'Public space' })).toBeInTheDocument();
 });
 
 test('a board owned by somebody else is an other space and keeps the access role', () => {
@@ -75,7 +76,9 @@ test('a board owned by somebody else is an other space and keeps the access role
   const { container } = renderSidebar();
 
   expect(switcherText(container)).toEqual({ space: 'Other space', board: 'Client board' });
-  expect(container.querySelector('optgroup[label="Other space"]')).not.toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Select board (Other space)' }));
+  expect(screen.getByRole('group', { name: 'Other space' })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Client board' })).toHaveAttribute('aria-selected', 'true');
   expect(container.querySelector('.workspace-switcher').title).toContain('Can view');
 });
 

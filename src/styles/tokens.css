@@ -118,6 +118,7 @@ button { cursor: pointer; }
   --color-accent-foreground: #ffffff;
   --color-accent-subtle: #efedff;
   --color-toggle-off: #d1d5db;
+  --color-background-canvas:#fafafb;
 }
 
 

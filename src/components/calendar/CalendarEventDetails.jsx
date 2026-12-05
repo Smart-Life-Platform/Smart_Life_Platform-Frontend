@@ -1,6 +1,5 @@
-import { UilCalendarAlt, UilClock, UilEditAlt, UilTimes, UilTagAlt } from '@iconscout/react-unicons';
-
 const PRIORITY_LABELS = { low: 'Low priority', medium: 'Normal priority', high: 'High priority', critical: 'Critical priority' };
+const REMINDER_LABELS = { at_time: 'At start time', '15m': '15 minutes before', '10m': '10 minutes before', '1h': '1 hour before', '1d': '1 day before' };
 
 const formatDate = (value) => {
   if (!value) return 'No date';
@@ -28,41 +27,46 @@ export default function CalendarEventDetails({ task, statuses = [], categories =
   const status = statuses.find((item) => String(item.id) === String(statusId));
   const categoryId = task.category_id ?? task.category?.id ?? task.category;
   const category = categories.find((item) => String(item.id) === String(categoryId));
+  const categoryName = category?.name || task.category_name || '';
   const priority = String(task.priority || 'medium').toLowerCase();
+  const reminders = Array.isArray(task.reminders) && task.reminders.length
+    ? task.reminders
+    : task.reminder ? [task.reminder] : ['15m'];
 
   return (
     <aside className="calendar-event-details">
       <header>
-        <p className="eyebrow">EVENT DETAILS</p>
-        <button type="button" className="close-button" aria-label="Close details" onClick={onClose}><UilTimes size="18" /></button>
+        <p className="eyebrow">TASK DETAILS</p>
+        <button type="button" className="close-button" aria-label="Close details" onClick={onClose}>Close</button>
       </header>
 
       <h2>{task.title}</h2>
       <p className="calendar-event-status">
-        <i className="status-dot" style={{ background: status?.color || 'var(--color-secondary)' }} />
-        {status?.name || task.status_name || 'No status'}
+        <span className="calendar-event-status-label">{status?.name || task.status_name || 'No status'}</span>
+        {categoryName && <span className="calendar-event-category-label">{categoryName}</span>}
+        <span className="calendar-event-priority-label">{PRIORITY_LABELS[priority] || priority}</span>
       </p>
 
       {task.description && <p className="calendar-event-description">{linkifyDescription(task.description)}</p>}
 
       <dl className="calendar-event-meta">
-        <dt><UilCalendarAlt size="14" /> Date</dt>
+        <dt>Date</dt>
         <dd>{formatDate(task.due_date)}</dd>
-        <dt><UilClock size="14" /> Time</dt>
+        <dt>Time</dt>
         <dd>{formatTime(task.due_time)}</dd>
-        {category && (
+        {task.location && (
           <>
-            <dt><UilTagAlt size="14" /> Category</dt>
-            <dd>{category.name}</dd>
+            <dt>Location</dt>
+            <dd>{task.location}</dd>
           </>
         )}
-        <dt>Priority</dt>
-        <dd className={`priority-${priority}`}>{PRIORITY_LABELS[priority] || priority}</dd>
+        <dt>Reminder</dt>
+        <dd>{reminders.map((reminder) => REMINDER_LABELS[reminder] || reminder).join(', ')}</dd>
       </dl>
 
       <div className="calendar-event-actions">
         <button type="button" className="primary-button" onClick={() => onEdit(task)}>
-          <UilEditAlt size="15" /> Edit event
+          Edit task
         </button>
         {onDelete && (
           <button type="button" className="danger-button" onClick={() => onDelete(task)}>Delete</button>

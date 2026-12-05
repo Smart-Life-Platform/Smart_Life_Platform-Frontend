@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { UilCalendarAlt, UilHome, UilPlus, UilSort, UilWallet } from '@iconscout/react-unicons';
 import { useAuth } from '../../context/AuthContext';
 import { useTaskContext } from '../../context/TaskContext';
@@ -28,15 +28,35 @@ export default function Header({ collapsed = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [boardModal, setBoardModal] = useState(false);
+  const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const switcherRef = useRef(null);
 
   const boardLabel = activeBoard?.name || (boards.length ? 'Select board' : 'No boards yet');
 
-  function selectBoard(event) {
-    const board = boards.find((item) => String(item.id) === event.target.value);
-    if (!board) return;
+  function selectBoard(board) {
     setActiveBoard(board);
+    setBoardMenuOpen(false);
     navigate('/kanban');
   }
+
+  useEffect(() => {
+    if (!boardMenuOpen) return undefined;
+    function handlePointerDown(event) {
+      if (switcherRef.current && !switcherRef.current.contains(event.target)) setBoardMenuOpen(false);
+    }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setBoardMenuOpen(false);
+        switcherRef.current?.querySelector('button')?.focus();
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [boardMenuOpen]);
 
   const pathname = location.pathname;
   const onCalendar = pathname === '/planner' && location.search.includes('view=calendar');
@@ -64,26 +84,49 @@ export default function Header({ collapsed = false }) {
           {/* The label follows the selected board: a board of the user's own with no
               other members is a personal space, the same board once people are invited
               is a public space, and a board owned by somebody else is an "other" space. */}
-          <div className="workspace-switcher" title={spaceTitle(activeSpace, activeBoard)}>
-            <span className="workspace-icon" aria-hidden="true"><UilHome size="22" /></span>
-            <span className="workspace-switcher-copy">
-              <small className="workspace-switcher-space">{activeSpace.label}</small>
-              <strong className="workspace-switcher-board">{boardLabel}</strong>
-            </span>
-            <span className="workspace-chevron" aria-hidden="true"><UilSort size="18" /></span>
-            <select
-              className="board-selector"
-              value={activeBoard ? String(activeBoard.id) : ''}
-              onChange={selectBoard}
+          <div className="workspace-switcher-wrap" ref={switcherRef}>
+            <button
+              type="button"
+              className={`workspace-switcher${boardMenuOpen ? ' is-open' : ''}`}
+              title={spaceTitle(activeSpace, activeBoard)}
               aria-label={`Select board (${activeSpace.label})`}
+              aria-haspopup="listbox"
+              aria-expanded={boardMenuOpen}
+              onClick={() => setBoardMenuOpen((open) => !open)}
             >
-              {!boards.length && <option value="">No boards yet</option>}
-              {groups.map((group) => (
-                <optgroup label={group.label} key={group.kind}>
-                  {group.boards.map(({ board }) => <option value={String(board.id)} key={board.id}>{board.name}</option>)}
-                </optgroup>
-              ))}
-            </select>
+              <span className="workspace-icon" aria-hidden="true"><UilHome size="22" /></span>
+              <span className="workspace-switcher-copy">
+                <small className="workspace-switcher-space">{activeSpace.label}</small>
+                <strong className="workspace-switcher-board">{boardLabel}</strong>
+              </span>
+              <span className="workspace-chevron" aria-hidden="true"><UilSort size="18" /></span>
+            </button>
+            {boardMenuOpen && (
+              <div className="workspace-switcher-menu" role="listbox" aria-label="Select a space or board">
+                {groups.map((group) => (
+                  <div className="workspace-switcher-group" role="group" aria-label={group.label} key={group.kind}>
+                    <p className="workspace-switcher-group-label">{group.label}</p>
+                    {group.boards.map(({ board, space }) => {
+                      const selected = String(board.id) === String(activeBoard?.id);
+                      return (
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          className={`workspace-switcher-option${selected ? ' selected' : ''}`}
+                          title={spaceTitle(space, board)}
+                          onClick={() => selectBoard(board)}
+                          key={board.id}
+                        >
+                          {board.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+                {!boards.length && <p className="workspace-switcher-empty">No boards yet</p>}
+              </div>
+            )}
           </div>
           <nav className="sidebar-nav" aria-label="Main navigation">
             {items.map((item) => (
