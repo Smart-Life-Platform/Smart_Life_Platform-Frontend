@@ -31,7 +31,8 @@ export default function GlobalSearch() {
 
   // Debounced search: only the last request after the user stops typing wins.
   useEffect(() => {
-    if (!trimmed) {
+    const id = ++requestId.current;
+    if (trimmed.length < 2) {
       setResults(null);
       setLoading(false);
       setOpen(false);
@@ -41,22 +42,24 @@ export default function GlobalSearch() {
 
     setOpen(true);
     setActiveIndex(-1);
-    const id = ++requestId.current;
+    setResults(null);
+    setLoading(true);
+    let cancelled = false;
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
         const data = await globalSearch(trimmed);
-        if (id !== requestId.current) return;
+        if (cancelled || id !== requestId.current) return;
         setResults(data);
       } catch {
-        if (id !== requestId.current) return;
+        if (cancelled || id !== requestId.current) return;
         setResults({ boards: [], tasks: [], events: [], categories: [] });
       } finally {
-        if (id === requestId.current) setLoading(false);
+        if (!cancelled && id === requestId.current) setLoading(false);
       }
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [trimmed]);
 
   // Close the dropdown on outside click.
@@ -143,9 +146,10 @@ export default function GlobalSearch() {
           aria-expanded={open}
           aria-controls="global-search-results"
           value={query}
+          maxLength={100}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onKeyDown}
-          onFocus={() => { if (trimmed) setOpen(true); }}
+          onFocus={() => { if (trimmed.length >= 2) setOpen(true); }}
         />
         {query && (
           <button type="button" className="global-search-clear" aria-label="Clear search" onClick={() => setQuery('')}>
