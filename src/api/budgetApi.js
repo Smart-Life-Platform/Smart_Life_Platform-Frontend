@@ -1,9 +1,11 @@
 import { apiClient } from './apiClient';
+import { accountParams } from '../components/budget/accounts';
 
 const SLOW = { timeout: 45000 };
 
 const list = (data) => (Array.isArray(data) ? data : data?.results || []);
 
+const normalizeAccount = (a) => ({ ...a, id: a.id, name: a.name });
 const normalizeCategory = (c) => ({ ...c, monthly_limit: Number(c.monthly_limit || 0) });
 const normalizeItem = (i) => ({ ...i, quantity: Number(i.quantity ?? 1), unit: i.unit || 'pcs' });
 const normalizeShoppingList = (l) => ({ ...l, items: (l.items || []).map(normalizeItem) });
@@ -16,6 +18,9 @@ const normalizeSummary = (s) => ({
   by_category: (s.by_category || []).map((x) => ({ ...x, total: Number(x.total) })),
 });
 
+export const getBudgetAccounts = () =>
+  apiClient.get('/budget/accounts/', SLOW).then((r) => list(r.data).map(normalizeAccount));
+
 export const getBudgetCategories = () =>
   apiClient.get('/budget/categories/', SLOW).then((r) => list(r.data).map(normalizeCategory));
 export const createBudgetCategory = (payload) =>
@@ -26,20 +31,23 @@ export const deleteBudgetCategory = (id) => apiClient.delete(`/budget/categories
 
 export const getBudgetRecords = (params = {}) =>
   apiClient.get('/budget/records/', { params, ...SLOW }).then((r) => list(r.data).map(normalizeRecord));
-export const createBudgetRecord = ({ type, amount, category_id, date, description }) =>
+export const createBudgetRecord = ({ type, amount, category_id, account_id, date, description }) =>
   apiClient
-    .post('/budget/records/', { type, amount, category_id, date, description: description || '' }, SLOW)
+    .post('/budget/records/', {
+      type, amount, category_id, ...(account_id ? { account_id } : {}), date, description: description || '',
+    }, SLOW)
     .then((r) => normalizeRecord(r.data));
 export const updateBudgetRecord = (id, payload) =>
   apiClient.patch(`/budget/records/${id}/`, payload, SLOW).then((r) => normalizeRecord(r.data));
 export const deleteBudgetRecord = (id) => apiClient.delete(`/budget/records/${id}/`, SLOW);
 
-export const getBudgetSummary = (month) =>
-  apiClient.get('/budget/summary/', { params: { month }, ...SLOW }).then((r) => normalizeSummary(r.data));
+export const getBudgetSummary = (month, accountId) =>
+  apiClient.get('/budget/summary/', { params: { month, ...accountParams(accountId) }, ...SLOW }).then((r) => normalizeSummary(r.data));
 
-const loadOverview = (month) =>
-  apiClient.get('/budget/overview/', { params: { month }, ...SLOW }).then((r) => ({
+const loadOverview = (month, accountId) =>
+  apiClient.get('/budget/overview/', { params: { month, ...accountParams(accountId) }, ...SLOW }).then((r) => ({
     categories: list(r.data?.categories).map(normalizeCategory),
+    accounts: list(r.data?.accounts).map(normalizeAccount),
     summary: normalizeSummary(r.data?.summary || {}),
   }));
 
@@ -47,15 +55,17 @@ const isMissingEndpoint = (e) => [404, 405].includes(e?.response?.status ?? e?.s
 
 const pendingOverview = new Map();
 
-export const getBudgetOverview = (month) => {
-  if (pendingOverview.has(month)) return pendingOverview.get(month);
-  const request = loadOverview(month)
+export const getBudgetOverview = (month, accountId) => {
+  const key = `${month}|${accountId || 'all'}`;
+  if (pendingOverview.has(key)) return pendingOverview.get(key);
+  const request = loadOverview(month, accountId)
     .catch((e) => {
       if (!isMissingEndpoint(e)) throw e;
-      return Promise.all([getBudgetCategories(), getBudgetSummary(month)]).then(([categories, summary]) => ({ categories, summary }));
+      return Promise.all([getBudgetCategories(), getBudgetSummary(month, accountId), getBudgetAccounts().catch(() => [])])
+        .then(([categories, summary, accounts]) => ({ categories, accounts, summary }));
     })
-    .finally(() => pendingOverview.delete(month));
-  pendingOverview.set(month, request);
+    .finally(() => pendingOverview.delete(key));
+  pendingOverview.set(key, request);
   return request;
 };
 

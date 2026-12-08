@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/budget.css';
 import '../styles/budget-api.css';
 import '../styles/budget-modals.css';
-import { accounts } from '../components/budget/accounts';
+import { accountParams } from '../components/budget/accounts';
 import { monthKey, monthLabel } from '../components/budget/budgetUtils';
 import {
   updateBudgetCategory, getBudgetOverview,
@@ -32,7 +32,8 @@ const TABS = [
 export default function BudgetPage() {
   const [tab, setTab] = useState('overview');
   const [date, setDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const [accountId, setAccountId] = useState('all');
+  const [accountId, setAccountId] = useState('all'); // 'all' або id рахунку з API
+  const [accounts, setAccounts] = useState([]);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   const [categories, setCategories] = useState([]);
@@ -60,13 +61,14 @@ export default function BudgetPage() {
     if (withCategories) setBaseLoading(true);
     setMonthLoading(true);
     const request = withCategories
-      ? getBudgetOverview(month)
-      : getBudgetSummary(month).then((sum) => ({ summary: sum }));
+      ? getBudgetOverview(month, accountId)
+      : getBudgetSummary(month, accountId).then((sum) => ({ summary: sum }));
     request
-      .then(({ categories: cats, summary: sum }) => {
+      .then(({ categories: cats, accounts: accs, summary: sum }) => {
         if (cancelled) return;
         if (cats) {
           setCategories(cats);
+          setAccounts(accs || []);
           categoriesReady.current = true;
         }
         setSummary(sum);
@@ -78,15 +80,15 @@ export default function BudgetPage() {
         setBaseLoading(false);
       });
     return () => { cancelled = true; };
-  }, [month, monthReload, baseKey]);
+  }, [month, monthReload, baseKey, accountId]);
 
   useEffect(() => {
-    const key = allDates ? `all:${monthReload}` : `${month}:${monthReload}`;
+    const key = `${allDates ? 'all' : month}:${accountId}:${monthReload}`;
     if (tab !== 'transactions' || recordsLoadedKey.current === key) return undefined;
     let cancelled = false;
     setRecordsLoading(true);
     setRecords([]);
-    getBudgetRecords(allDates ? {} : { month })
+    getBudgetRecords({ ...(allDates ? {} : { month }), ...accountParams(accountId) })
       .then((data) => {
         if (cancelled) return;
         setRecords(data);
@@ -95,7 +97,7 @@ export default function BudgetPage() {
       .catch((e) => !cancelled && setError(e.message))
       .finally(() => !cancelled && setRecordsLoading(false));
     return () => { cancelled = true; };
-  }, [tab, month, monthReload, allDates]);
+  }, [tab, month, monthReload, allDates, accountId]);
 
   useEffect(() => {
     if (tab !== 'shopping' || shoppingLoadedKey.current === baseKey) return undefined;
@@ -256,7 +258,7 @@ export default function BudgetPage() {
               <div className="budget-grid budget-grid--transactions">
                 <section className="b-card">
                   <h3 className="b-card__title">Add a transaction</h3>
-                  <TransactionForm categories={categories} accountId={accountId} onAdd={addRecord} />
+                  <TransactionForm categories={categories} accounts={accounts} accountId={accountId} onAdd={addRecord} />
                 </section>
                 <section className="b-card">
                   <div className="b-card__head">
