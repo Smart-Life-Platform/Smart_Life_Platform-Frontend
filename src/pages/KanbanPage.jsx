@@ -20,7 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { getDisplayName } from '../components/common/Avatar';
 import { getBoardMembers } from '../api/boardsApi';
 import { getUserProfile } from '../api/usersApi';
-import { isSystemBoard } from '../api/googleCalendarApi';
+import { isSystemBoard, syncGoogleCalendarIfConnected } from '../api/googleCalendarApi';
 import { memberBoardId, memberName, memberRowResolved, memberUserId } from '../components/board/MemberAvatar';
 import { createSubtask } from '../api/subtasksApi';
 import { getTask } from '../api/tasksApi';
@@ -239,7 +239,7 @@ export default function KanbanPage() {
 
       // Schedule reminders for the task
       if (taskId && reminders && reminders.length > 0) {
-        const REMINDER_OFFSETS = { at_time: 0, '10m': 10, '1h': 60, '1d': 1440 };
+        const REMINDER_OFFSETS = { at_time: 0, '15m': 15, '10m': 10, '1h': 60, '1d': 1440 };
         const reminderBase = saved?.due_date
           ? `${saved.due_date}T${(saved.due_time || '09:00').slice(0, 5)}:00`
           : null;
@@ -259,6 +259,13 @@ export default function KanbanPage() {
             })
           );
         }
+      }
+
+      try {
+        const synced = await syncGoogleCalendarIfConnected();
+        if (synced) await loadTasks();
+      } catch (syncError) {
+        setError(`Task saved, but Google Calendar sync failed: ${syncError.message}`);
       }
 
       closeModal();

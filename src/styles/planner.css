@@ -29,6 +29,10 @@
   gap: 12px;
 }
 
+.calendar-granularity {
+  margin-top: 10px;
+}
+
 .calendar-toolbar .toolbar-left .ghost-button {
   height: 38px;
   padding: 0 16px;
@@ -37,6 +41,21 @@
   color: var(--color-text-primary);
   background: var(--color-surface);
   font-size: 16px;
+}
+
+.calendar-toolbar .toolbar-left .today-button {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--color-text-primary);
+  background: transparent;
+  font-size: 13px;
+}
+
+.calendar-toolbar .toolbar-left .today-button:hover {
+  color: var(--color-accent);
+  background: var(--color-surface-muted);
 }
 
 .calendar-toolbar .toolbar-left .ghost-button:hover {
@@ -49,21 +68,21 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 0 16px;
-  height: 39px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
+  padding: 0 4px;
+  height: 30px;
+  border: 0;
+  border-radius: 0;
   color: var(--color-text-primary);
-  background: var(--color-surface);
-  font-size: 16px;
+  background: transparent;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .calendar-toolbar .round-button {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
@@ -83,8 +102,8 @@
 .calendar-toolbar .calendar-view-select,
 .calendar-toolbar .calendar-date-picker input,
 .calendar-head-actions .calendar-view-select {
-  height: 38px;
-  padding: 0 12px;
+  height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   color: var(--color-text-primary);
@@ -153,6 +172,20 @@
   gap: 8px;
 }
 
+.calendar-head-actions .new-task-button {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.calendar-head-actions > .ghost-button {
+  height: 40px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
 .calendar-view-tabs {
   display: flex;
   gap: 24px;
@@ -166,7 +199,7 @@
   border-radius: 0;
   color: var(--color-secondary);
   background: transparent;
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -259,20 +292,37 @@
 
 .calendar-event-status {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 6px 10px;
   margin: 0 0 12px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  color: var(--color-text-primary);
-  background: var(--color-surface-muted);
+  color: var(--color-accent);
   font-size: 12px;
 }
 
-.calendar-event-description {
-  margin: 0 0 14px;
+.calendar-event-status-label {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.calendar-event-category-label {
   color: var(--color-text-primary);
-  font-size: 11px;
+}
+
+.calendar-event-priority-label {
+  color: var(--color-secondary);
+}
+
+.calendar-event-status > span:not(:last-child)::after {
+  content: '·';
+  margin-left: 10px;
+  color: var(--color-secondary);
+}
+
+.calendar-event-description {
+  margin: 15px 0;
+  color: var(--color-text-primary);
+  font-size: 16px;
   line-height: 1.55;
 }
 
@@ -285,27 +335,39 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 20px;
   color: var(--color-secondary);
   font-size: 12px;
 }
 
 .calendar-event-meta dd {
-  margin: 2px 0 0;
+  margin: 8px 0 0;
   color: var(--color-text-primary);
   font-size: 16px;
 }
 
 .calendar-event-actions {
   display: flex;
+  align-items: center;
+  justify-content: flex-start;
   gap: 8px;
 }
 
 .calendar-event-actions .primary-button {
-  flex: 1;
+  flex: 0 0 auto;
   justify-content: center;
-  padding: 9px 12px;
-  font-size: 11px;
+  min-height: 32px;
+  padding: 7px 12px;
+  font-size: 16px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+}
+
+.calendar-event-actions .danger-button {
+  min-height: 32px;
+  padding: 7px 12px;
+  font-size: 15px;
 }
 
 .danger-button {
@@ -314,7 +376,7 @@
   border-radius: 8px;
   color: var(--color-red);
   background: var(--color-surface);
-  font-size: 11px;
+  font-size: 16px;
 }
 
 .calendar-legend {

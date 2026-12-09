@@ -30,6 +30,13 @@ export const connectGoogleCalendar = async (code, state) =>
 
 export const syncGoogleCalendar = async () => (await apiClient.post(`${BASE}/sync/`)).data;
 
+export const syncGoogleCalendarIfConnected = async () => {
+  const status = await getGoogleCalendarStatus();
+  if (!status.connected) return false;
+  await syncGoogleCalendar();
+  return true;
+};
+
 export const disconnectGoogleCalendar = async () => (await apiClient.post(`${BASE}/disconnect/`)).data;
 
 /** True when the backend provisioned the protected «Google Calendar» system board. */
