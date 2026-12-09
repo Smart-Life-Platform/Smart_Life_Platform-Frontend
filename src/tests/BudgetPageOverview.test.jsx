@@ -20,7 +20,7 @@ const summary = (month, expense = 40) => ({ month, income: 100, expense, balance
 
 beforeEach(() => {
   jest.clearAllMocks();
-  api.getBudgetOverview.mockImplementation(async (month) => ({ categories: [category], summary: summary(month) }));
+  api.getBudgetOverview.mockImplementation(async (month) => ({ categories: [category], accounts: [], summary: summary(month) }));
   api.getBudgetSummary.mockImplementation(async (month) => summary(month, 55));
   api.getBudgetRecords.mockResolvedValue([]);
   api.getShoppingLists.mockResolvedValue([]);
@@ -31,7 +31,7 @@ describe('BudgetPage: початкове завантаження', () => {
     render(<BudgetPage />);
     await screen.findByText('Expense Categories');
     expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
-    expect(api.getBudgetOverview).toHaveBeenCalledWith(key());
+    expect(api.getBudgetOverview).toHaveBeenCalledWith(key(), 'all');
     expect(api.getBudgetSummary).not.toHaveBeenCalled();
     expect(api.getShoppingLists).not.toHaveBeenCalled();
     expect(api.getBudgetRecords).not.toHaveBeenCalled();
@@ -41,7 +41,7 @@ describe('BudgetPage: початкове завантаження', () => {
     render(<BudgetPage />);
     await screen.findByText('Expense Categories');
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
-    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key(-1)));
+    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key(-1), 'all'));
     await screen.findByText('Expense Categories');
     expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
   });
@@ -88,7 +88,7 @@ describe('BudgetPage: початкове завантаження', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Food' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.createBudgetRecord).toHaveBeenCalled());
-    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key()));
+    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key(), 'all'));
     expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
   });
 });

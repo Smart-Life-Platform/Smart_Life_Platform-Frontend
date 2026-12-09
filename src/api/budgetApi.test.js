@@ -1,6 +1,6 @@
 import { apiClient } from './apiClient';
 import {
-  getBudgetCategories, updateBudgetCategory, getBudgetRecords, createBudgetRecord, getBudgetSummary, getBudgetOverview,
+  getBudgetAccounts, getBudgetCategories, updateBudgetCategory, getBudgetRecords, createBudgetRecord, getBudgetSummary, getBudgetOverview,
   getShoppingLists, createShoppingList, createShoppingItem, updateShoppingItem, setShoppingItemPurchased, deleteShoppingItem,
 } from './budgetApi';
 
@@ -11,34 +11,6 @@ jest.mock('./apiClient', () => ({
 const TIMEOUT = { timeout: 45000 };
 
 beforeEach(() => jest.clearAllMocks());
-
-describe('overview', () => {
-  it('loads and normalizes categories and totals with one request', async () => {
-    apiClient.get.mockResolvedValueOnce({ status: 200, data: {
-      categories: [{ id: 1, monthly_limit: '50.00' }],
-      summary: { income: '100.00', expense: '20', balance: '80', by_category: [] },
-    } });
-    const data = await getBudgetOverview('2026-11');
-    expect(data.categories[0].monthly_limit).toBe(50);
-    expect(data.summary.balance).toBe(80);
-    expect(apiClient.get).toHaveBeenCalledTimes(1);
-    expect(apiClient.get).toHaveBeenCalledWith('/budget/overview/', expect.objectContaining({ params: { month: '2026-11' } }));
-  });
-
-  it('uses old endpoints only when the deployed backend lacks overview', async () => {
-    apiClient.get.mockRejectedValueOnce({ response: { status: 404 } })
-      .mockResolvedValueOnce({ data: [] })
-      .mockResolvedValueOnce({ data: { income: 0, expense: 0, balance: 0 } });
-    expect((await getBudgetOverview('2026-11')).summary.balance).toBe(0);
-    expect(apiClient.get).toHaveBeenCalledTimes(3);
-  });
-
-  it('does not hide a failed server behind extra fallback requests', async () => {
-    apiClient.get.mockRejectedValueOnce(new Error('Server unavailable'));
-    await expect(getBudgetOverview('2026-11')).rejects.toThrow('Server unavailable');
-    expect(apiClient.get).toHaveBeenCalledTimes(1);
-  });
-});
 
 describe('categories', () => {
   it('приймає і масив, і пагіновану відповідь { results }', async () => {
@@ -131,10 +103,14 @@ describe('overview (початкове завантаження)', () => {
     apiClient.get.mockImplementation((url) => {
       if (url === '/budget/overview/') return Promise.reject({ response: { status: code } });
       if (url === '/budget/categories/') return Promise.resolve({ data: overview.categories });
+      if (url === '/budget/accounts/') return Promise.reject({ response: { status: 404 } }); // старий бекенд без рахунків
       return Promise.resolve({ data: overview.summary });
     });
     const result = await getBudgetOverview('2026-11');
-    expect(apiClient.get.mock.calls.map(([url]) => url).sort()).toEqual(['/budget/categories/', '/budget/overview/', '/budget/summary/']);
+    expect(apiClient.get.mock.calls.map(([url]) => url).sort()).toEqual([
+      '/budget/accounts/', '/budget/categories/', '/budget/overview/', '/budget/summary/',
+    ]);
+    expect(result.accounts).toEqual([]);
     expect(result.categories[0].monthly_limit).toBe(100);
     expect(result.summary.expense).toBe(4.5);
   });
@@ -191,5 +167,44 @@ describe('shopping', () => {
     apiClient.delete.mockResolvedValueOnce({});
     await deleteShoppingItem(9);
     expect(apiClient.delete).toHaveBeenCalledWith('/budget/shopping-items/9/', TIMEOUT);
+  });
+});
+
+describe('accounts', () => {
+  it('getBudgetAccounts читає список рахунків', async () => {
+    apiClient.get.mockResolvedValueOnce({ data: [{ id: 1, name: 'Main Card' }, { id: 2, name: 'Cash' }] });
+    const res = await getBudgetAccounts();
+    expect(apiClient.get).toHaveBeenCalledWith('/budget/accounts/', TIMEOUT);
+    expect(res.map((a) => a.name)).toEqual(['Main Card', 'Cash']);
+  });
+
+  it('фільтр за рахунком іде параметром account_id, а «all» параметра не додає', async () => {
+    apiClient.get.mockResolvedValue({ data: [] });
+    await getBudgetRecords({ month: '2026-11', account_id: 3 });
+    expect(apiClient.get).toHaveBeenLastCalledWith('/budget/records/', { params: { month: '2026-11', account_id: 3 }, ...TIMEOUT });
+
+    apiClient.get.mockResolvedValue({ data: { income: 0, expense: 0, balance: 0 } });
+    await getBudgetSummary('2026-11', 3);
+    expect(apiClient.get).toHaveBeenLastCalledWith('/budget/summary/', { params: { month: '2026-11', account_id: 3 }, ...TIMEOUT });
+    await getBudgetSummary('2026-11', 'all');
+    expect(apiClient.get).toHaveBeenLastCalledWith('/budget/summary/', { params: { month: '2026-11' }, ...TIMEOUT });
+  });
+
+  it('overview повертає рахунки й передає account_id; запити різних рахунків не зливаються', async () => {
+    apiClient.get.mockResolvedValue({
+      data: { categories: [], accounts: [{ id: 1, name: 'Cash' }], summary: { income: 0, expense: 0, balance: 0 } },
+    });
+    const [all, cash] = await Promise.all([getBudgetOverview('2026-12'), getBudgetOverview('2026-12', 1)]);
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
+    expect(apiClient.get).toHaveBeenCalledWith('/budget/overview/', { params: { month: '2026-12' }, ...TIMEOUT });
+    expect(apiClient.get).toHaveBeenCalledWith('/budget/overview/', { params: { month: '2026-12', account_id: 1 }, ...TIMEOUT });
+    expect(all.accounts[0].name).toBe('Cash');
+    expect(cash.accounts).toHaveLength(1);
+  });
+
+  it('createBudgetRecord передає account_id, лише якщо він є', async () => {
+    apiClient.post.mockResolvedValue({ data: { id: 1, amount: '1.00' } });
+    await createBudgetRecord({ type: 'expense', amount: 1, category_id: 2, account_id: 5, date: '2026-11-01' });
+    expect(apiClient.post.mock.calls[0][1]).toMatchObject({ account_id: 5 });
   });
 });
