@@ -138,8 +138,16 @@ export default function useNotifications() {
   }, [ownerKey, notifications]);
 
   const markAllRead = useCallback(async () => {
+    const owner = scope.current;
     const unread = notifications.filter((item) => !item.is_read);
     await Promise.allSettled(unread.map((item) => markRead(item.id)));
+    // Canonical unread count after batch mark-read (EVENT+NOTIFY_front.md).
+    try {
+      const count = await getUnreadCount();
+      if (scope.current === owner) setUnreadCount(count);
+    } catch {
+      // Keep the optimistic count if the refresh fails.
+    }
   }, [notifications, markRead]);
 
   return { notifications, upcomingReminders, unreadCount, loading, refresh, markRead, markAllRead };

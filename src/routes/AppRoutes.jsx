@@ -22,6 +22,8 @@ import { TaskProvider } from '../context/TaskContext';
 import { useAuth } from '../context/AuthContext';
 import useThemeSync from '../hooks/useThemeSync';
 import WorkspaceHeader from '../components/layout/WorkspaceHeader';
+import NotificationsPage from '../pages/NotificationsPage';
+import { NotificationsProvider } from '../context/NotificationsContext';
 
 /** The planner page now only hosts the calendar view; the board lives in /kanban. */
 function PlannerRoute() {
@@ -48,15 +50,17 @@ function SiteLayout() {
   // of the previous account cannot survive in memory.
   return (
     <TaskProvider key={user?.id || 'anonymous'}>
-      <Header collapsed={sidebarCollapsed} />
-      <main className={`site-content${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
-        <WorkspaceHeader
-          sidebarCollapsed={sidebarCollapsed}
-          onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
-        />
-        <Outlet />
-        <ConnectCalendarPrompt />
-      </main>
+      <NotificationsProvider>
+        <Header collapsed={sidebarCollapsed} />
+        <main className={`site-content${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+          <WorkspaceHeader
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
+          />
+          <Outlet />
+          <ConnectCalendarPrompt />
+        </main>
+      </NotificationsProvider>
     </TaskProvider>
   );
 }
@@ -79,6 +83,7 @@ export default function AppRoutes() {
             <Route path="/planner" element={<PlannerRoute />} />
             <Route path="/kanban" element={<KanbanPage />} />
             <Route path="/budget" element={<BudgetPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/statistics" element={<NotFoundPage />} />
             <Route path="/settings" element={<SettingsPage />} />

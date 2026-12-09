@@ -436,7 +436,7 @@
   border: 0;
   outline: 0;
   color: var(--color-text-primary);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .global-search-wrap {
@@ -854,25 +854,24 @@ main.site-content { background: var(--color-canvas); }
   border-radius: 8px;
 }
 
-.notification-bell-button:hover {
-  color: var(--color-accent);
+.notification-bell-button.has-unread {
   background: var(--color-purple);
 }
 
-.notification-badge {
+.notification-bell-button:hover {
+  color: var(--color-brand-primary);
+  background: var(--color-brand-soft);
+}
+
+.notification-bell-dot {
   position: absolute;
-  top: 0;
-  right: 0;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 999px;
-  color: var(--color-surface);
-  background: var(--color-red, #b64c59);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 15px;
-  text-align: center;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-brand-primary);
+  box-shadow: 0 0 0 2px var(--color-surface);
 }
 
 .notification-panel {
@@ -882,12 +881,14 @@ main.site-content { background: var(--color-canvas); }
   z-index: 40;
   display: flex;
   flex-direction: column;
-  width: 340px;
-  max-height: 420px;
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  max-height: min(520px, calc(100vh - 80px));
+  box-sizing: border-box;
   border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--color-surface);
-  box-shadow: 0 16px 40px rgb(15 23 42 / 14%);
+  box-shadow: 0 18px 44px rgb(37 38 44 / 14%);
   overflow: hidden;
 }
 
@@ -895,52 +896,73 @@ main.site-content { background: var(--color-canvas); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.notification-panel-head strong {
-  font-size: 13px;
+.notification-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
-.notification-panel-head .ghost-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.notification-panel-head strong {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.notification-mark-all {
+  flex: 0 0 auto;
   padding: 0;
   border: 0;
-  color: var(--color-accent);
+  color: var(--color-brand-primary);
   background: transparent;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.notification-mark-all:hover {
+  color: var(--color-brand-dark);
 }
 
 .notification-list {
+  flex: 1;
   overflow-y: auto;
 }
 
 .notification-empty {
-  padding: 22px 14px;
+  padding: 28px 16px;
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .notification-item {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
   width: 100%;
-  padding: 11px 14px;
+  height: 80px;
+  min-height: 80px;
+  padding: 8px 16px;
   border: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  color: var(--color-text-primary);
-  background: transparent;
+  border-radius: 0;
+  color: var(--color-graphite);
+  background: var(--color-surface);
   text-align: left;
   cursor: pointer;
 }
 
-.notification-item:hover {
+.notification-item:not(.unread) {
+  border-bottom: 1px solid #e7e7ec;
+}
+
+.notification-item:not(.unread):hover {
   background: var(--color-surface-muted);
 }
 
@@ -948,15 +970,39 @@ main.site-content { background: var(--color-canvas); }
   background: var(--color-purple);
 }
 
+.notification-item.unread:hover {
+  background: var(--color-brand-soft);
+}
+
+.notification-list .notification-unread-dot {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--color-accent);
+}
+
 .notification-item-icon {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--color-accent);
+  background: rgb(255 255 255 / 55%);
+}
+
+.notification-item.compact .notification-item-icon {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  color: var(--color-accent);
-  background: var(--color-purple);
+}
+
+.notification-item.compact {
+  height: 68px;
+  min-height: 68px;
+  padding: 8px 14px;
 }
 
 .notification-item-body {
@@ -968,8 +1014,10 @@ main.site-content { background: var(--color-canvas); }
 
 .notification-item-body strong {
   overflow: hidden;
-  font-size: 12px;
+  color: var(--color-graphite);
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -977,21 +1025,62 @@ main.site-content { background: var(--color-canvas); }
 .notification-item-body span {
   overflow: hidden;
   color: var(--color-secondary);
-  font-size: 11px;
-  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 1.35;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .notification-item-body small {
-  color: var(--color-secondary);
-  font-size: 10px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.3;
 }
 
 .notification-unread-dot {
   flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
-  border-radius: 50%;
+  align-self: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
   background: var(--color-accent);
+}
+
+.notification-panel-foot {
+  display: flex;
+  justify-content: center;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.notification-view-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-brand-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.notification-view-all:hover {
+  color: var(--color-brand-dark);
+}
+
+.notification-panel .notifications-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 70px;
+  height: 24px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--color-accent);
+  background: var(--color-purple);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }

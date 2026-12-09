@@ -393,8 +393,13 @@ function DayColumn({ day, tasks, events = [], workingHours, holidayNames = [], o
     </div>
   </div>;
 
+  const weekNowTop = !compact && !timeline && isToday(day)
+    ? currentTimePosition(view, selectedHour, selectedBlock)
+    : null;
+
   return <button ref={setNodeRef} className={`day-column${compact ? ' month-day' : ''}${compact && isToday(day) ? ' today' : ''}${!compact && isToday(day) ? ' is-today' : ''}${outsideMonth ? ' outside-month' : ''}${holidayNames.length ? ' is-holiday' : ''}${isOver ? ' drag-over' : ''}`} onClick={() => onSelectDate(key)}>{holidayNames.length > 0 && <span className={`holiday-badge${compact ? ' in-month' : ''}`} title={holidayNames.join(', ')}>{holidayNames[0]}</span>}
     {!compact && <HoursBands bands={hoursBands(day, workingHours, 0, HOURS_IN_DAY * 60)} />}
+    {weekNowTop && <span className="current-time-line" style={{ top: weekNowTop }} aria-label="Current time" />}
     {dropHour !== null && <span className="drop-hour-indicator" style={{ '--drop-hour': dropHour / hourStep, '--hour-step': hourStep }} aria-hidden="true" />}
     {compact && <span className="month-day-number">{day.getDate()}</span>}
     {compact && (tasks.length + events.length) > 0 && <span className="month-task-count">{tasks.length + events.length === 1 ? '1 item' : `${tasks.length + events.length} items`}</span>}
