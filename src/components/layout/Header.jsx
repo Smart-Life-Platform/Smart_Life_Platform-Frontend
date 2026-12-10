@@ -15,13 +15,11 @@ const items = [
   { to: '/kanban', icon: 'task-board', label: 'Task board', countsTasks: true },
   { to: '/planner?view=calendar', Icon: UilCalendarAlt, label: 'Calendar', view: 'calendar' },
   { to: '/budget', Icon: UilWallet, label: 'Budget' },
-  { to: '/automations', icon: 'automations', label: 'Automations' },
-  { to: '/knowledge', icon: 'knowledge', label: 'Knowledge' },
 ];
 
 export default function Header({ collapsed = false }) {
   const { isAuthenticated, user } = useAuth();
-  const { boards, activeBoard, setActiveBoard, tasks, createBoardForUser } = useTaskContext();
+  const { boards, activeBoard, setActiveBoard, tasks, loadMetadata, createBoardForUser } = useTaskContext();
   // Personal / public / other space of the selected board, plus every board grouped
   // the same way for the dropdown.
   const { groups, activeSpace, spaceFor } = useBoardSpaces();
@@ -32,6 +30,13 @@ export default function Header({ collapsed = false }) {
   const switcherRef = useRef(null);
 
   const boardLabel = activeBoard?.name || (boards.length ? 'Select board' : 'No boards yet');
+
+  useEffect(() => {
+    if (boards.length) return;
+    loadMetadata().catch((loadError) => {
+      console.error('Failed to load workspace boards:', loadError);
+    });
+  }, [boards.length, loadMetadata]);
 
   function selectBoard(board) {
     setActiveBoard(board);

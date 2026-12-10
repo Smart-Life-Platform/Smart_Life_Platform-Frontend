@@ -32,8 +32,13 @@ export const syncGoogleCalendar = async () => (await apiClient.post(`${BASE}/syn
 
 export const syncGoogleCalendarIfConnected = async () => {
   const status = await getGoogleCalendarStatus();
-  if (!status.connected) return false;
-  await syncGoogleCalendar();
+  if (!status.connected || status.requires_reauthorization) return false;
+  const result = await syncGoogleCalendar();
+  if (result?.requires_reauthorization || result?.success === false) {
+    const error = new Error(result?.message || result?.detail || 'Google Calendar needs to be reconnected.');
+    error.requiresReauthorization = Boolean(result?.requires_reauthorization);
+    throw error;
+  }
   return true;
 };
 

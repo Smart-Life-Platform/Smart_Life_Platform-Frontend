@@ -59,7 +59,11 @@ export default function EventDetails({ event, categories = [], statuses = [], on
 
       <dl className="calendar-event-meta">
         <dt>Date</dt>
-        <dd>{formatDate(event.event_date)}</dd>
+        <dd>
+          {event.end_date && event.end_date !== event.event_date
+            ? `${formatDate(event.event_date)} – ${formatDate(event.end_date)}`
+            : formatDate(event.event_date)}
+        </dd>
         <dt>Time</dt>
         <dd>{timeRange(event)}</dd>
         {event.location && (

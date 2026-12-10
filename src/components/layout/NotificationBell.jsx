@@ -14,7 +14,7 @@ export default function NotificationBell() {
   const navigate = useNavigate();
   const preview = useMemo(
     () => [...notifications]
-      .sort((first, second) => Number(first.is_read) - Number(second.is_read))
+      .sort((first, second) => Number(Boolean(first.is_read)) - Number(Boolean(second.is_read)))
       .slice(0, PREVIEW_LIMIT),
     [notifications]
   );

@@ -78,15 +78,9 @@ export function useKanbanData({
   boards,
   activeBoard,
   loadTasks,
-  loadMetadata,
 }) {
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS, ordering: 'position' });
   const [error, setError] = useState('');
-
-  // Initial load of metadata
-  useEffect(() => {
-    loadMetadata().catch((requestError) => setError(requestError.message));
-  }, [loadMetadata]);
 
   // Tasks are fetched per board; filtering and sorting happen locally so the panels can
   // offer the values the tasks really contain.

@@ -49,7 +49,7 @@ function calendarDateLabel(view, date, days) {
 
 export default function PlannerPage() {
   const {
-    tasks, overdueTasks, calendarTasks, statuses, categories, priorities, loading, loadTasks, loadCalendarTasks, loadMetadata,
+    tasks, overdueTasks, calendarTasks, statuses, categories, priorities, loading, loadTasks, loadCalendarTasks,
     createTask, updateTask, setTaskStatus, deleteTask,
   } = useTaskContext();
   const [searchParams] = useSearchParams();
@@ -90,9 +90,21 @@ export default function PlannerPage() {
     return match?.color || '';
   };
   const eventsByDate = events.reduce((acc, event) => {
-    const key = event.event_date;
-    if (!key) return acc;
-    (acc[key] ||= []).push({ ...event, categoryColor: eventCategoryColor(event) });
+    const startKey = event.event_date;
+    if (!startKey) return acc;
+    const entry = { ...event, categoryColor: eventCategoryColor(event) };
+    const endKey = event.end_date && event.end_date >= startKey ? event.end_date : startKey;
+    const cursor = new Date(`${startKey}T00:00:00`);
+    const limit = new Date(`${endKey}T00:00:00`);
+    if (Number.isNaN(cursor.getTime()) || Number.isNaN(limit.getTime())) {
+      (acc[startKey] ||= []).push(entry);
+      return acc;
+    }
+    for (let dayCount = 0; cursor <= limit && dayCount < 60; dayCount += 1) {
+      const key = dateKey(cursor);
+      (acc[key] ||= []).push(entry);
+      cursor.setDate(cursor.getDate() + 1);
+    }
     return acc;
   }, {});
   Object.values(eventsByDate).forEach((list) =>
@@ -101,23 +113,23 @@ export default function PlannerPage() {
   const calendarHeading = calendarDateLabel(calendarView, week, days);
 
   useEffect(() => {
-    loadMetadata().catch((requestError) => setError(requestError.message));
-  }, [loadMetadata]);
-
-  useEffect(() => {
     const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
-    loadTasks(params).catch((requestError) => setError(requestError.message));
+    loadTasks(params).catch((requestError) => {
+      console.error('Failed to load planner tasks:', requestError);
+    });
   }, [filters, googleSyncVersion, loadTasks]);
 
   useEffect(() => {
-    loadCalendarTasks(calendarView, dateKey(week)).catch((requestError) => setError(requestError.message));
+    loadCalendarTasks(calendarView, dateKey(week)).catch((requestError) => {
+      console.error('Failed to load calendar tasks:', requestError);
+    });
   }, [calendarView, googleSyncVersion, week, loadCalendarTasks]);
 
   const loadEvents = useCallback(async () => {
     try {
       setEvents(await getEvents());
     } catch (requestError) {
-      setError(requestError.message);
+      console.error('Failed to load calendar events:', requestError);
     }
   }, []);
 
@@ -132,7 +144,7 @@ export default function PlannerPage() {
         if (synced && !cancelled) setGoogleSyncVersion((version) => version + 1);
       })
       .catch((requestError) => {
-        if (!cancelled) setError(`Google Calendar sync failed: ${requestError.message}`);
+        if (!cancelled) console.error('Google Calendar sync failed:', requestError);
       });
     return () => { cancelled = true; };
   }, []);
@@ -197,7 +209,7 @@ export default function PlannerPage() {
         category_id: task.category_id ?? task.category?.id ?? task.category ?? '',
       });
     } catch (requestError) {
-      setError(requestError.message);
+      console.error('Failed to move planner task:', requestError);
     }
   }
 
@@ -211,7 +223,7 @@ export default function PlannerPage() {
     try {
       await setTaskStatus(task.id, nextStatus.name);
     } catch (requestError) {
-      setError(requestError.message);
+      console.error('Failed to update planner task status:', requestError);
     }
   }
 
@@ -264,7 +276,7 @@ export default function PlannerPage() {
       const synced = await syncGoogleCalendarIfConnected();
       if (synced) setGoogleSyncVersion((version) => version + 1);
     } catch (syncError) {
-      setError(`Task saved, but Google Calendar sync failed: ${syncError.message}`);
+      console.error('Task saved, but Google Calendar sync failed:', syncError);
     }
     closeModal();
   }
@@ -280,6 +292,7 @@ export default function PlannerPage() {
       description: rawPayload.description || '',
       location: rawPayload.location || '',
       event_date: rawPayload.event_date,
+      ...(rawPayload.end_date && rawPayload.end_date > rawPayload.event_date ? { end_date: rawPayload.end_date } : {}),
       start_time: rawPayload.start_time || null,
       end_time: rawPayload.end_time || null,
       category_id: rawPayload.category_id === '' ? null : rawPayload.category_id,
@@ -303,7 +316,7 @@ export default function PlannerPage() {
       if (synced) setGoogleSyncVersion((version) => version + 1);
       await loadEvents();
     } catch (syncError) {
-      setError(`Event saved, but Google Calendar sync failed: ${syncError.message}`);
+      console.error('Event saved, but Google Calendar sync failed:', syncError);
       await loadEvents();
     }
   }
@@ -318,11 +331,11 @@ export default function PlannerPage() {
         const synced = await syncGoogleCalendarIfConnected();
         if (synced) setGoogleSyncVersion((version) => version + 1);
       } catch (syncError) {
-        setError(`Event deleted, but Google Calendar sync failed: ${syncError.message}`);
+        console.error('Event deleted, but Google Calendar sync failed:', syncError);
       }
       await loadEvents();
     } catch (requestError) {
-      setError(requestError.message);
+      console.error('Failed to delete calendar event:', requestError);
     }
   }
 
@@ -336,7 +349,7 @@ export default function PlannerPage() {
       await deleteTask(taskToDelete.id);
       setTaskToDelete(null);
     } catch (requestError) {
-      setError(requestError.message);
+      console.error('Failed to delete planner task:', requestError);
     }
   }
 

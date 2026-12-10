@@ -378,12 +378,17 @@
   user-select: none;
 }
 
-.task-action-menu span,
+
 .task-action-menu button,
 .task-action-menu div,
 .task-action-submenu span,
 .task-action-submenu button {
   background: var(--color-surface) !important;;
+  border-radius: 0;
+  padding: 0;
+}
+.task-action-menu span{
+  background: transparent !important;
   border-radius: 0;
   padding: 0;
 }

@@ -92,8 +92,6 @@ export default function AppRoutes() {
             <Route path="/settings/preferences" element={<PreferencesSettingsPage />} />
             <Route path="/settings/account" element={<AccountSettingsPage />} />
             <Route path="/ai-assistant" element={<AssistantGate />} />
-            <Route path="/automations" element={<NotFoundPage />} />
-            <Route path="/knowledge" element={<NotFoundPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

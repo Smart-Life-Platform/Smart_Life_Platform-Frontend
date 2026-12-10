@@ -12,6 +12,7 @@ const mockTaskContext = {
   activeBoard: null,
   boardMembers: [],
   tasks: [],
+  loadMetadata: jest.fn().mockResolvedValue(),
   setActiveBoard: jest.fn(),
   createBoardForUser: jest.fn(),
   reloadBoardMembers: jest.fn(),
@@ -31,6 +32,8 @@ beforeEach(() => {
   mockTaskContext.boards = [];
   mockTaskContext.activeBoard = null;
   mockTaskContext.boardMembers = [];
+  mockTaskContext.loadMetadata.mockClear();
+  mockTaskContext.loadMetadata.mockResolvedValue();
 });
 
 function switcherText(container) {
@@ -87,4 +90,16 @@ test('without boards the switcher still names the personal space', () => {
 
   expect(switcherText(container)).toEqual({ space: 'Personal space', board: 'No boards yet' });
   expect(screen.getByLabelText('Select board (Personal space)')).toBeInTheDocument();
+});
+
+test('loads workspace boards when the authenticated sidebar mounts', () => {
+  renderSidebar();
+  expect(mockTaskContext.loadMetadata).toHaveBeenCalledTimes(1);
+});
+
+test('keeps Overview and removes Automations and Knowledge from navigation', () => {
+  renderSidebar();
+  expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Automations' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Knowledge' })).not.toBeInTheDocument();
 });

@@ -27,6 +27,7 @@ export default function EventForm({ date, event, categories = [], onClose, onSub
     description: event?.description || '',
     location: event?.location || '',
     event_date: event?.event_date || date || '',
+    end_date: event?.end_date || '',
     start_time: toTimeInput(event?.start_time) || '',
     end_time: clickTime || toTimeInput(event?.end_time) || '',
     category_id: event?.category_id ?? '',
@@ -52,7 +53,11 @@ export default function EventForm({ date, event, categories = [], onClose, onSub
       setError('Choose an event date.');
       return;
     }
-    if (form.start_time && form.end_time && form.start_time >= form.end_time) {
+    if (form.end_date && form.end_date < form.event_date) {
+      setError('End date must be on or after start date.');
+      return;
+    }
+    if ((!form.end_date || form.end_date === form.event_date) && form.start_time && form.end_time && form.start_time >= form.end_time) {
       setError('End time must be after start time.');
       return;
     }
@@ -60,11 +65,15 @@ export default function EventForm({ date, event, categories = [], onClose, onSub
     submissionPending.current = true;
     setSubmitting(true);
     try {
-      await onSubmit({
+      const payload = {
         ...form,
         title: form.title.trim(),
         category_id: form.category_id === '' ? null : form.category_id,
-      });
+      };
+      if (!payload.end_date || payload.end_date === payload.event_date) {
+        delete payload.end_date;
+      }
+      await onSubmit(payload);
     } catch (submitError) {
       setError(submitError.message);
     } finally {
@@ -103,6 +112,10 @@ export default function EventForm({ date, event, categories = [], onClose, onSub
           <div className="field">
             <span className="field-label">Date</span>
             <DateField value={form.event_date} onChange={(value) => setField('event_date', value)} />
+          </div>
+          <div className="field">
+            <span className="field-label">End date <span className="field-hint">(optional)</span></span>
+            <DateField value={form.end_date} onChange={(value) => setField('end_date', value)} placeholder="Same day" />
           </div>
           <div className="field">
             <span className="field-label">Location</span>
