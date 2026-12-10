@@ -34,21 +34,27 @@ export function taskInGoogleSyncWindow(task, now = new Date()) {
   return day >= earliest && day <= latest;
 }
 
+/** True when the task falls in the current calendar month. */
+export function taskInCurrentMonth(task, now = new Date()) {
+  const day = parseTaskDay(task);
+  if (!day) return false;
+  const today = startOfLocalDay(now);
+  return day.getFullYear() === today.getFullYear() && day.getMonth() === today.getMonth();
+}
+
 /**
- * Google Calendar system board: keep only the sync window, drop leftover
- * birthday imports that the API no longer returns (`eventTypes=default`),
- * and cap at the top 10 events.
+ * Google Calendar system board: keep only current-month tasks and drop
+ * leftover birthday imports. The Calendar page shows all tasks and events.
  */
 export function filterGoogleCalendarBoardTasks(tasks, now = new Date()) {
   return tasks
     .filter((task) => {
       if (looksLikeBirthdayTitle(task.title) && task.external_event_id) return false;
-      return taskInGoogleSyncWindow(task, now);
+      return taskInCurrentMonth(task, now);
     })
     .sort((a, b) => {
       const da = parseTaskDay(a)?.getTime() ?? Number.MAX_SAFE_INTEGER;
       const db = parseTaskDay(b)?.getTime() ?? Number.MAX_SAFE_INTEGER;
       return da - db;
-    })
-    .slice(0, GOOGLE_CALENDAR_BOARD_LIMIT);
+    });
 }
