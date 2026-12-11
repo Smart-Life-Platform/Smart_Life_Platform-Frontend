@@ -9,8 +9,8 @@ test('all-day events use a single full-width lane and stack vertically', () => {
 
   expect(layoutCalendarEvents(events)).toEqual([
     { event: events[0], lane: 0, laneCount: 1, stackRow: 0, allDay: true },
-    { event: events[1], lane: 0, laneCount: 1, stackRow: 0, allDay: true },
-    { event: events[2], lane: 0, laneCount: 1, stackRow: 1, allDay: true },
+    { event: events[1], lane: 0, laneCount: 1, stackRow: 1, allDay: true },
+    { event: events[2], lane: 0, laneCount: 1, stackRow: 2, allDay: true },
   ]);
 });
 
