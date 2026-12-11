@@ -33,6 +33,17 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
+    const requestPath = error.config?.url?.split('?')[0].replace(/\/+$/, '');
+    const isLoginRequest = requestPath?.endsWith('/auth/users/login');
+    const backendMessage = messageFromPayload(error.response?.data);
+
+    if (
+      isLoginRequest
+      && (status === 401 || backendMessage.toLowerCase() === 'invalid login credentials')
+    ) {
+      return Promise.reject(new Error('Login failed'));
+    }
+
     if (status === 401) {
       supabase.auth.signOut({ scope: 'local' }).catch(() => {}).finally(() => {
         window.localStorage.removeItem(AUTH_STORAGE_KEY);
@@ -41,7 +52,7 @@ apiClient.interceptors.response.use(
       return Promise.reject(new Error(localeMessage('sessionExpired')));
     }
     if (status === 403) return Promise.reject(new Error(localeMessage('insufficientRights')));
-    if (error.response) return Promise.reject(new Error(messageFromPayload(error.response.data) || localeMessage('serverRejected')));
+    if (error.response) return Promise.reject(new Error(backendMessage || localeMessage('serverRejected')));
     return Promise.reject(new Error(localeMessage('apiUnavailable')));
   }
 );

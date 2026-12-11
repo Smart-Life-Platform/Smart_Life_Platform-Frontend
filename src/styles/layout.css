@@ -441,12 +441,15 @@ nav {
         height: auto;
     }
 
+    .workspace-switcher-wrap {
+        margin-bottom: 15px;
+    }
+
     .workspace-switcher {
         display: flex;
         align-items: center;
         gap: 8px;
         padding: 9px 10px;
-        margin-bottom: 15px;
         border-radius: 8px;
     }
 

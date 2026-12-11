@@ -10,6 +10,7 @@ const pageNames = {
   '/kanban': 'Task board',
   '/planner': 'Calendar',
   '/budget': 'Budget',
+  '/notifications': 'Notifications',
   '/profile': 'Profile',
   '/settings': 'Settings',
   '/ai-assistant': 'AI assistant',

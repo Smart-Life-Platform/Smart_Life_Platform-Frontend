@@ -12,6 +12,13 @@ test('reads the error shapes Django REST Framework returns', () => {
   expect(messageFromPayload(null)).toBe('');
 });
 
+test('limits backend error messages to 100 characters', () => {
+  const message = messageFromPayload({ error: 'x'.repeat(150) });
+
+  expect(message).toHaveLength(100);
+  expect(message).toBe(`${'x'.repeat(97)}...`);
+});
+
 test('errorText never leaks "[object Object]" to the screen', () => {
   expect(errorText(new Error('[object Object]'), 'Fallback')).toBe('Fallback');
   expect(errorText({ message: '[object Object]' }, 'Fallback')).toBe('Fallback');

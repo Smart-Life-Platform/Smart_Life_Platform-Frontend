@@ -1,34 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { UilBell, UilCheckCircle, UilComment, UilEnvelope, UilCheckSquare, UilClock, UilUserPlus, UilExclamationCircle } from '@iconscout/react-unicons';
-import useNotifications from '../../hooks/useNotifications';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { UilArrowRight, UilBell } from '@iconscout/react-unicons';
+import NotificationItem from '../notifications/NotificationItem';
+import { metaFor } from '../notifications/notificationMeta';
+import { useNotificationsContext } from '../../context/NotificationsContext';
 
-const TYPE_META = {
-  task_reminder: { icon: UilClock, label: 'Reminder' },
-  event_reminder: { icon: UilClock, label: 'Reminder' },
-  task_assigned: { icon: UilUserPlus, label: 'Assignment' },
-  task_completed: { icon: UilCheckCircle, label: 'Completed' },
-  task_overdue: { icon: UilExclamationCircle, label: 'Overdue' },
-  comment_added: { icon: UilComment, label: 'Comment' },
-  board_invitation: { icon: UilEnvelope, label: 'Invitation' },
-};
-
-function timeAgo(value) {
-  const then = new Date(value).getTime();
-  if (Number.isNaN(then)) return '';
-  const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(value).toLocaleDateString();
-}
+const PREVIEW_LIMIT = 5;
 
 export default function NotificationBell() {
-  const { notifications, unreadCount, loading, markRead, markAllRead } = useNotifications();
+  const { notifications, unreadCount, loading, markRead, markAllRead } = useNotificationsContext();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  const navigate = useNavigate();
+  const preview = useMemo(
+    () => [...notifications]
+      .sort((first, second) => Number(Boolean(first.is_read)) - Number(Boolean(second.is_read)))
+      .slice(0, PREVIEW_LIMIT),
+    [notifications]
+  );
+
 
   useEffect(() => {
     if (!open) return undefined;
@@ -46,57 +36,65 @@ export default function NotificationBell() {
     };
   }, [open]);
 
+  async function handleOpen(item) {
+    if (!item.is_read) await markRead(item.id);
+    setOpen(false);
+    const path = metaFor(item.type).path;
+    if (path) navigate(path);
+  }
+
   return (
     <div className="notification-bell" ref={rootRef}>
       <button
         type="button"
-        className="icon-button notification-bell-button"
+        className={`icon-button notification-bell-button${unreadCount > 0 ? ' has-unread' : ''}`}
         aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
         <UilBell size="15" />
-        {unreadCount > 0 && <b className="notification-badge">{unreadCount > 99 ? '99+' : unreadCount}</b>}
+        {unreadCount > 0 && <i className="notification-bell-dot" aria-hidden="true" />}
       </button>
 
       {open && (
         <div className="notification-panel" role="menu" aria-label="Notifications">
           <header className="notification-panel-head">
-            <strong>Notifications</strong>
+            <div className="notification-panel-title">
+              <strong>Notifications</strong>
+              {unreadCount > 0 && (
+                <span className="notifications-count-pill">{unreadCount} new</span>
+              )}
+            </div>
             {unreadCount > 0 && (
-              <button type="button" className="ghost-link" onClick={markAllRead}>
-                <UilCheckSquare size="13" /> Mark all read
+              <button type="button" className="notification-mark-all" onClick={markAllRead}>
+                Mark all as read
               </button>
             )}
           </header>
 
           <div className="notification-list">
-            {loading && !notifications.length && <p className="muted notification-empty">Loading…</p>}
-            {!loading && !notifications.length && (
+            {loading && !notifications.length && (
+              <p className="muted notification-empty">Loading…</p>
+            )}
+            {!loading && !preview.length && (
               <p className="muted notification-empty">You&apos;re all caught up.</p>
             )}
-            {notifications.map((item) => {
-              const meta = TYPE_META[item.type] || { icon: UilBell, label: 'Notification' };
-              const Icon = meta.icon;
-              return (
-                <button
-                  type="button"
-                  key={item.id}
-                  className={`notification-item${item.is_read ? '' : ' unread'}`}
-                  onClick={() => { if (!item.is_read) markRead(item.id); }}
-                >
-                  <span className="notification-item-icon" aria-hidden="true"><Icon size="15" /></span>
-                  <span className="notification-item-body">
-                    <strong>{item.title || meta.label}</strong>
-                    {item.message && <span>{item.message}</span>}
-                    <small>{meta.label} · {timeAgo(item.created_at || item.notify_at)}</small>
-                  </span>
-                  {!item.is_read && <i className="notification-unread-dot" aria-label="Unread" />}
-                </button>
-              );
-            })}
+            {preview.map((item) => (
+              <NotificationItem key={item.id} item={item} onOpen={handleOpen} compact />
+            ))}
           </div>
+
+          <footer className="notification-panel-foot">
+            <Link
+              to="/notifications"
+              className="notification-view-all"
+              onClick={() => setOpen(false)}
+            >
+              View all notifications
+              <UilArrowRight size="14" />
+            </Link>
+          </footer>
         </div>
       )}
     </div>

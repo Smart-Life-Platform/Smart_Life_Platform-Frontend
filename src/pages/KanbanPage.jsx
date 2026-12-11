@@ -20,7 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { getDisplayName } from '../components/common/Avatar';
 import { getBoardMembers } from '../api/boardsApi';
 import { getUserProfile } from '../api/usersApi';
-import { isSystemBoard } from '../api/googleCalendarApi';
+import { isSystemBoard, syncGoogleCalendarIfConnected } from '../api/googleCalendarApi';
 import { memberBoardId, memberName, memberRowResolved, memberUserId } from '../components/board/MemberAvatar';
 import { createSubtask } from '../api/subtasksApi';
 import { getTask } from '../api/tasksApi';
@@ -73,7 +73,6 @@ export default function KanbanPage() {
     boards,
     activeBoard,
     loadTasks,
-    loadMetadata,
   });
 
   const [modalDate, setModalDate] = useState(null);
@@ -82,7 +81,6 @@ export default function KanbanPage() {
   const [createInitialStatus, setCreateInitialStatus] = useState(null);
   const [metadataModal, setMetadataModal] = useState(null);
   const [taskToDelete, setTaskToDelete] = useState(null);
-  const [view, setView] = useState('board');
   const [shareOpen, setShareOpen] = useState(false);
   const [createBoardOpen, setCreateBoardOpen] = useState(false);
   const [editBoardOpen, setEditBoardOpen] = useState(false);
@@ -239,7 +237,7 @@ export default function KanbanPage() {
 
       // Schedule reminders for the task
       if (taskId && reminders && reminders.length > 0) {
-        const REMINDER_OFFSETS = { at_time: 0, '10m': 10, '1h': 60, '1d': 1440 };
+        const REMINDER_OFFSETS = { at_time: 0, '15m': 15, '10m': 10, '1h': 60, '1d': 1440 };
         const reminderBase = saved?.due_date
           ? `${saved.due_date}T${(saved.due_time || '09:00').slice(0, 5)}:00`
           : null;
@@ -259,6 +257,13 @@ export default function KanbanPage() {
             })
           );
         }
+      }
+
+      try {
+        const synced = await syncGoogleCalendarIfConnected();
+        if (synced) await loadTasks();
+      } catch (syncError) {
+        setError(`Task saved, but Google Calendar sync failed: ${syncError.message}`);
       }
 
       closeModal();
@@ -500,8 +505,6 @@ export default function KanbanPage() {
           />
 
           <KanbanToolbar
-            view={view}
-            onViewChange={setView}
             filters={filters}
             onApplyFilters={applyFilters}
             onResetFilters={resetFilters}
@@ -530,54 +533,33 @@ export default function KanbanPage() {
 
           {error && <p className="form-error">{error}</p>}
 
-          {view === 'list' ? (
-            <div className="task-list">
-              <div className="task-list-head"><span>Task</span><span>Status</span><span>Priority</span><span>Due</span></div>
-              {filteredTasks.map((task) => {
-                const status = statusOf(task);
-                return (
-                  <button type="button" className="task-list-row" key={task.id} onClick={() => setDetailsTask(task)}>
-                    <span className="task-list-title">{task.title}</span>
-                    <span className="task-list-status">
-                      <i className="status-dot" style={status?.color ? { background: status.color } : undefined} />
-                      {status?.name || '—'}
-                    </span>
-                    <span className={`task-list-priority card-priority priority-${task.priority || 'medium'}`}>{task.priority || 'medium'}</span>
-                    <span>{task.due_date || 'No due date'}</span>
-                  </button>
-                );
-              })}
-              {filteredTasks.length === 0 && <p className="muted" style={{ padding: '18px' }}>No tasks match the current filters.</p>}
-            </div>
-          ) : (
-            <KanbanBoard
-              columns={boardStatuses}
-              tasks={filteredTasks}
-              categories={boardCategories}
-              assignees={assignees}
-              loading={loading}
-              onTaskStatusChange={handleTaskStatusChange}
-              onTaskPriorityChange={handleTaskPriorityChange}
-              onAssigneeChange={handleTaskAssigneeChange}
-              onColumnsOrderChange={handleColumnsOrderChange}
-              onRenameColumn={setColumnToRename}
-              onChangeColumnColor={handleColumnColor}
-              onMoveColumn={handleColumnMove}
-              onArchiveColumn={setColumnToArchive}
-              onOpenCreate={openCreate}
-              onOpenEdit={openEdit}
-              onRemoveTask={removeTask}
-              onOpenDetails={setDetailsTask}
-              onDuplicateTask={handleDuplicateTask}
-              quickAddStatus={quickAddStatus}
-              onOpenQuickAdd={setQuickAddStatus}
+          <KanbanBoard
+            columns={boardStatuses}
+            tasks={filteredTasks}
+            categories={boardCategories}
+            assignees={assignees}
+            loading={loading}
+            onTaskStatusChange={handleTaskStatusChange}
+            onTaskPriorityChange={handleTaskPriorityChange}
+            onAssigneeChange={handleTaskAssigneeChange}
+            onColumnsOrderChange={handleColumnsOrderChange}
+            onRenameColumn={setColumnToRename}
+            onChangeColumnColor={handleColumnColor}
+            onMoveColumn={handleColumnMove}
+            onArchiveColumn={setColumnToArchive}
+            onOpenCreate={openCreate}
+            onOpenEdit={openEdit}
+            onRemoveTask={removeTask}
+            onOpenDetails={setDetailsTask}
+            onDuplicateTask={handleDuplicateTask}
+            quickAddStatus={quickAddStatus}
+            onOpenQuickAdd={setQuickAddStatus}
               onCloseQuickAdd={() => setQuickAddStatus(null)}
               onQuickCreate={quickCreate}
               onOpenFullTask={(status) => openCreate(status)}
               readOnly={readOnly}
               onAddColumn={() => setMetadataModal('status')}
             />
-          )}
 
           <footer className="board-footer">
             ✓ All changes saved{' '}

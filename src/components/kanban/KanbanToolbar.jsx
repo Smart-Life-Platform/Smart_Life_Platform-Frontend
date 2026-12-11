@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { UilFileAlt, UilFilter, UilSort } from '@iconscout/react-unicons';
+import { UilFilter, UilSort } from '@iconscout/react-unicons';
 import { priorityName } from '../../utils/priority';
 
 const SORT_GROUPS = [
@@ -175,13 +175,6 @@ export default function KanbanToolbar({
         onClick={() => onViewChange?.('board')}
       >
         <span className="nav-icon icon-task-board" aria-hidden="true" /> Board
-      </button>
-      <button
-        type="button"
-        className={`board-tab${view === 'list' ? ' selected' : ''}`}
-        onClick={() => onViewChange?.('list')}
-      >
-        <UilFileAlt size="16" /> List
       </button>
 
       <div className="board-tools">
