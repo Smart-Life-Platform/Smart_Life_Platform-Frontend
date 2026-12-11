@@ -108,7 +108,12 @@ export default function PlannerPage() {
     return acc;
   }, {});
   Object.values(eventsByDate).forEach((list) =>
-    list.sort((a, b) => String(a.start_time || '99:99').localeCompare(String(b.start_time || '99:99')))
+    list.sort((a, b) => {
+      const aIsAllDay = !a.start_time && !a.end_time;
+      const bIsAllDay = !b.start_time && !b.end_time;
+      if (aIsAllDay !== bIsAllDay) return aIsAllDay ? -1 : 1;
+      return String(a.start_time || '').localeCompare(String(b.start_time || ''));
+    })
   );
   const calendarHeading = calendarDateLabel(calendarView, week, days);
 

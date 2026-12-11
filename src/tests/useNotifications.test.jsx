@@ -100,6 +100,18 @@ test('hidden-page events make no requests and returning to the page refreshes', 
     visibility.mockReturnValue('visible');
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(getNotifications).toHaveBeenCalledTimes(2);
+});
+
+test('future notifications are excluded while due and immediate activity notifications remain visible', async () => {
+    getNotifications.mockResolvedValue([
+      { id: 'due', notify_at: new Date(Date.now() - 1000).toISOString() },
+      { id: 'future', notify_at: new Date(Date.now() + 86400000).toISOString() },
+      { id: 'activity' },
+    ]);
+    const { result } = renderHook(useNotifications);
+
+    await waitFor(() => expect(result.current.notifications).toHaveLength(2));
+    expect(result.current.notifications.map(({ id }) => id)).toEqual(['due', 'activity']);
   } finally {
     visibility.mockRestore();
   }
