@@ -23,3 +23,21 @@ test('groupNotificationsByDay buckets into Today and Yesterday', () => {
   expect(groups[0].items).toHaveLength(1);
   expect(groups[1].items).toHaveLength(1);
 });
+
+test('groupNotificationsByDay puts unread notifications before read ones within each day', () => {
+  const today = new Date();
+  today.setHours(10, 0, 0, 0);
+  const groups = groupNotificationsByDay([
+    { id: 'read-1', created_at: today.toISOString(), is_read: true },
+    { id: 'unread-1', created_at: today.toISOString(), is_read: false },
+    { id: 'read-2', created_at: today.toISOString(), is_read: true },
+    { id: 'unread-2', created_at: today.toISOString(), is_read: false },
+  ]);
+
+  expect(groups[0].items.map((item) => item.id)).toEqual([
+    'unread-1',
+    'unread-2',
+    'read-1',
+    'read-2',
+  ]);
+});

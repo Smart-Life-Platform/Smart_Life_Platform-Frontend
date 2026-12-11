@@ -46,7 +46,7 @@ function startOfDay(date) {
   return next;
 }
 
-/** Groups notifications into Today / Yesterday / date sections (newest first within each). */
+/** Groups notifications into Today / Yesterday / date sections, with unread items first. */
 export function groupNotificationsByDay(items) {
   const today = startOfDay(new Date());
   const yesterday = new Date(today);
@@ -66,5 +66,14 @@ export function groupNotificationsByDay(items) {
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(item);
   }
-  return [...groups.entries()].map(([label, entries]) => ({ label, items: entries }));
+  return [...groups.entries()].map(([label, entries]) => ({
+    label,
+    items: entries
+      .map((item, index) => ({ item, index }))
+      .sort((first, second) =>
+        Number(Boolean(first.item.is_read)) - Number(Boolean(second.item.is_read))
+        || first.index - second.index
+      )
+      .map(({ item }) => item),
+  }));
 }
