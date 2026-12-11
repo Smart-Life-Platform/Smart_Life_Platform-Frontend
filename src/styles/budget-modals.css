@@ -1,3 +1,4 @@
+/* ---------- Dropdown ---------- */
 .budget-page .b-dropdown { 
   position: relative; 
   display: inline-block; 
@@ -14,12 +15,12 @@
   background: var(--b-surface); 
   color: var(--b-text);
   font-size: 9px; 
-  cursor: pointer;
+  cursor: pointer; 
   white-space: nowrap;
 }
 
 .budget-page .b-dropdown__trigger:hover { 
-  border-color: #d9d9e3; 
+  border-color: var(--b-border-hover, #d9d9e3); 
 }
 
 .budget-page .b-dropdown__trigger svg { 
@@ -77,15 +78,17 @@
   border: 1px solid var(--b-border); 
   border-radius: 8px;
   background: var(--b-surface); 
-  box-shadow: 0 8px 24px rgba(20, 20, 40, .12);
+  box-shadow: 0 8px 24px var(--b-shadow, rgba(20, 20, 40, .12));
 }
 
 .budget-page .b-dropdown__panel.is-left { 
   left: 0; 
 }
+
 .budget-page .b-dropdown__panel.is-right { 
   right: 0; 
 }
+
 .budget-page .b-dropdown__panel.is-center { 
   left: 50%; 
   transform: translateX(-50%); 
@@ -151,6 +154,7 @@
   display: inline-flex; 
   gap: 2px; 
 }
+
 .budget-page .b-datepicker__grid { 
   display: grid; 
   grid-template-columns: repeat(7, 1fr); 
@@ -234,7 +238,7 @@
   background: var(--b-surface, #fff); 
   color: var(--b-text, #1d1d24);
   font-size: 10px; 
-  box-shadow: 0 16px 48px rgba(20, 20, 40, .22);
+  box-shadow: 0 16px 48px var(--b-shadow-lg, rgba(20, 20, 40, .22));
 }
 
 .b-dialog--confirm { 
@@ -292,7 +296,8 @@
   display: flex; 
   justify-content: flex-end; 
   gap: 8px; 
-  margin-top: 8px; }
+  margin-top: 8px; 
+}
 
 .b-dialog__summary { 
   display: flex; 
@@ -369,6 +374,21 @@
   text-align: left; 
   cursor: pointer;
 }
+
 .budget-page .limits-settings__value:hover { 
   border-color: var(--b-accent); 
+}
+
+.budget-page .recharts-sector { 
+  stroke: var(--b-surface, #fff); 
+}
+
+.budget-page .recharts-default-tooltip {
+  background-color: var(--b-surface, #fff) !important; 
+  border-color: var(--b-border, #ececf1) !important; 
+  color: var(--b-text);
+}
+
+.budget-page .recharts-tooltip-item { 
+  color: var(--b-text) !important; 
 }
