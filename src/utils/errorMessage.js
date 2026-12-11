@@ -7,11 +7,14 @@
  * card used to show under its description.
  */
 
+const MAX_ERROR_LENGTH = 100;
+
 const readString = (value) => {
   if (typeof value !== 'string') return '';
   const text = value.trim();
   // The very bug this module exists for: an object stringified into an Error message.
-  return text && text !== '[object Object]' ? text : '';
+  if (!text || text === '[object Object]') return '';
+  return text.length > MAX_ERROR_LENGTH ? `${text.slice(0, MAX_ERROR_LENGTH - 3)}...` : text;
 };
 
 /** Best-effort message from a response body. Returns `fallback` ('' by default) when empty. */

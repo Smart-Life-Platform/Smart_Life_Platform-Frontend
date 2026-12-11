@@ -4,6 +4,8 @@ import {
   statusBelongsToBoard,
   categoryBelongsToBoard,
 } from '../../utils/boardScope';
+import { filterGoogleCalendarBoardTasks } from '../../utils/googleCalendarWindow';
+import { isSystemBoard } from '../../api/googleCalendarApi';
 import { priorityName } from '../../utils/priority';
 
 const EMPTY_FILTERS = { status: [], category: [], priority: [], assignee: [], due: [] };
@@ -76,15 +78,9 @@ export function useKanbanData({
   boards,
   activeBoard,
   loadTasks,
-  loadMetadata,
 }) {
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS, ordering: 'position' });
   const [error, setError] = useState('');
-
-  // Initial load of metadata
-  useEffect(() => {
-    loadMetadata().catch((requestError) => setError(requestError.message));
-  }, [loadMetadata]);
 
   // Tasks are fetched per board; filtering and sorting happen locally so the panels can
   // offer the values the tasks really contain.
@@ -97,11 +93,15 @@ export function useKanbanData({
   const defaultBoardId = boards[0]?.id;
   const currentBoardId = activeBoard?.id || defaultBoardId;
 
-  // 1. Board-scoped tasks: strictly filtered for currentBoardId
+  // 1. Board-scoped tasks: strictly filtered for currentBoardId.
+  // Google Calendar board also clips to the sync window (30d past → 365d ahead)
+  // and hides leftover birthday imports so demos are not flooded (~1000 cards).
   const boardTasks = useMemo(() => {
     if (!currentBoardId) return [];
-    return tasks.filter((task) => taskBelongsToBoard(task, currentBoardId, defaultBoardId));
-  }, [tasks, currentBoardId, defaultBoardId]);
+    const scoped = tasks.filter((task) => taskBelongsToBoard(task, currentBoardId, defaultBoardId));
+    const board = boards.find((item) => String(item.id) === String(currentBoardId));
+    return isSystemBoard(board) ? filterGoogleCalendarBoardTasks(scoped) : scoped;
+  }, [tasks, currentBoardId, defaultBoardId, boards]);
 
   // 2. Board-scoped statuses: strictly filtered for currentBoardId, never pulling from other boards
   const boardStatuses = useMemo(() => {

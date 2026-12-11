@@ -41,6 +41,7 @@ const PRIORITIES = [
 
 const REMINDERS = [
   { value: 'at_time', label: 'At time of due date' },
+  { value: '15m', label: '15 minutes before' },
   { value: '10m', label: '10 minutes before' },
   { value: '1h', label: '1 hour before' },
   { value: '1d', label: '1 day before' },
@@ -56,7 +57,7 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
     status_id: relationId(task?.status_id ?? task?.status?.id ?? task?.status ?? statuses[0]?.id),
     category_id: relationId(task?.category_id ?? task?.category?.id ?? task?.category),
     assignee_id: assigneeKey(taskAssignee(task)),
-    reminders: [],
+    reminders: Array.isArray(task?.reminders) ? task.reminders : ['15m'],
   });
 
   // Existing saved subtasks (edit mode) — stored with {id, title, is_done}

@@ -30,6 +30,18 @@ export const connectGoogleCalendar = async (code, state) =>
 
 export const syncGoogleCalendar = async () => (await apiClient.post(`${BASE}/sync/`)).data;
 
+export const syncGoogleCalendarIfConnected = async () => {
+  const status = await getGoogleCalendarStatus();
+  if (!status.connected || status.requires_reauthorization) return false;
+  const result = await syncGoogleCalendar();
+  if (result?.requires_reauthorization || result?.success === false) {
+    const error = new Error(result?.message || result?.detail || 'Google Calendar needs to be reconnected.');
+    error.requiresReauthorization = Boolean(result?.requires_reauthorization);
+    throw error;
+  }
+  return true;
+};
+
 export const disconnectGoogleCalendar = async () => (await apiClient.post(`${BASE}/disconnect/`)).data;
 
 /** True when the backend provisioned the protected «Google Calendar» system board. */

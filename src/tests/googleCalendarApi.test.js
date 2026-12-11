@@ -1,5 +1,10 @@
 import { apiClient } from '../api/apiClient';
-import { connectGoogleCalendar, getGoogleCalendarAuthUrl, getGoogleCalendarStatus } from '../api/googleCalendarApi';
+import {
+  connectGoogleCalendar,
+  getGoogleCalendarAuthUrl,
+  getGoogleCalendarStatus,
+  syncGoogleCalendarIfConnected,
+} from '../api/googleCalendarApi';
 import { getSiteOrigin } from '../auth/oauthRedirect';
 
 jest.mock('../api/apiClient', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
@@ -23,6 +28,17 @@ test('normalizes the backend is_connected flag for both integration widgets', as
   expect(await getGoogleCalendarStatus()).toMatchObject({ connected: true, connection: { id: 1 } });
   apiClient.get.mockResolvedValueOnce({ data: { is_connected: false, connected: true } });
   expect(await getGoogleCalendarStatus()).toMatchObject({ connected: false });
+});
+
+test('calendar sync runs only when a Google Calendar connection exists', async () => {
+  apiClient.get.mockResolvedValueOnce({ data: { is_connected: false } });
+  expect(await syncGoogleCalendarIfConnected()).toBe(false);
+  expect(apiClient.post).not.toHaveBeenCalled();
+
+  apiClient.get.mockResolvedValueOnce({ data: { is_connected: true } });
+  apiClient.post.mockResolvedValueOnce({ data: { synced: true } });
+  expect(await syncGoogleCalendarIfConnected()).toBe(true);
+  expect(apiClient.post).toHaveBeenCalledWith('/events/google-calendar/sync/');
 });
 
 test.each(['localhost', '127.0.0.1', '[::1]'])('a production site env cannot override local sign-in on %s', hostname => {

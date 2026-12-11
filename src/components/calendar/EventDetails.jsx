@@ -1,4 +1,4 @@
-import { UilCalendarAlt, UilClock, UilEditAlt, UilTimes, UilTagAlt, UilMapMarkerAlt } from '@iconscout/react-unicons';
+const REMINDER_LABELS = { at_time: 'At start time', '15m': '15 minutes before', '10m': '10 minutes before', '1h': '1 hour before', '1d': '1 day before' };
 
 const formatDate = (value) => {
   if (!value) return 'No date';
@@ -30,48 +30,55 @@ const linkifyDescription = (text) => {
   });
 };
 
-export default function EventDetails({ event, categories = [], onClose, onEdit, onDelete }) {
-  const category = categories.find((item) => String(item.id) === String(event.category_id));
+export default function EventDetails({ event, categories = [], statuses = [], onClose, onEdit, onDelete }) {
+  const categoryId = event.category_id ?? event.category?.id ?? event.category;
+  const category = categories.find((item) => String(item.id) === String(categoryId));
+  const categoryName = category?.name || event.category_name || event.category?.name || '';
+  const statusId = event.status_id ?? event.status?.id ?? event.status;
+  const status = statuses.find((item) => String(item.id) === String(statusId));
+  const statusName = status?.name || event.status_name || (typeof event.status === 'string' ? event.status : 'Planned');
+  const reminders = Array.isArray(event.reminders) && event.reminders.length
+    ? event.reminders
+    : event.reminder ? [event.reminder] : ['15m'];
+  const reminderLabel = reminders.map((reminder) => REMINDER_LABELS[reminder] || reminder).join(', ');
 
   return (
     <aside className="calendar-event-details">
       <header>
         <p className="eyebrow">EVENT DETAILS</p>
-        <button type="button" className="close-button" aria-label="Close details" onClick={onClose}><UilTimes size="18" /></button>
+        <button type="button" className="close-button" aria-label="Close details" onClick={onClose}>Close</button>
       </header>
 
       <h2>{event.title}</h2>
-      {category && (
-        <p className="calendar-event-status">
-          <i className="status-dot" style={{ background: category.color || 'var(--color-secondary)' }} />
-          {category.name}
-        </p>
-      )}
+      <p className="calendar-event-status">
+        <span className="calendar-event-status-label">{statusName}</span>
+        {categoryName && <span className="calendar-event-category-label">{categoryName}</span>}
+      </p>
 
       {event.description && <p className="calendar-event-description">{linkifyDescription(event.description)}</p>}
 
       <dl className="calendar-event-meta">
-        <dt><UilCalendarAlt size="14" /> Date</dt>
-        <dd>{formatDate(event.event_date)}</dd>
-        <dt><UilClock size="14" /> Time</dt>
+        <dt>Date</dt>
+        <dd>
+          {event.end_date && event.end_date !== event.event_date
+            ? `${formatDate(event.event_date)} – ${formatDate(event.end_date)}`
+            : formatDate(event.event_date)}
+        </dd>
+        <dt>Time</dt>
         <dd>{timeRange(event)}</dd>
         {event.location && (
           <>
-            <dt><UilMapMarkerAlt size="14" /> Location</dt>
+            <dt>Location</dt>
             <dd>{event.location}</dd>
           </>
         )}
-        {category && (
-          <>
-            <dt><UilTagAlt size="14" /> Category</dt>
-            <dd>{category.name}</dd>
-          </>
-        )}
+        <dt>Reminder</dt>
+        <dd>{reminderLabel}</dd>
       </dl>
 
       <div className="calendar-event-actions">
         <button type="button" className="primary-button" onClick={() => onEdit(event)}>
-          <UilEditAlt size="15" /> Edit event
+          Edit event
         </button>
         {onDelete && (
           <button type="button" className="danger-button" onClick={() => onDelete(event)}>Delete</button>

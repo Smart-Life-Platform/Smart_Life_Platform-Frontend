@@ -3,11 +3,9 @@ import { MemoryRouter } from 'react-router-dom';
 import AssistantPage from '../pages/AssistantPage';
 import { deleteConversation, getConversation, getConversations, sendMessage } from '../api/assistantApi';
 
-jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { username: 'Test' } }) }));
 jest.mock('../context/TaskContext', () => ({
   useTaskContext: () => ({ loadTasks: jest.fn(), loadMetadata: jest.fn() }),
 }));
-jest.mock('../components/common/Avatar', () => ({ getDisplayName: () => 'Test' }));
 jest.mock('../api/assistantApi', () => ({
   getConversations: jest.fn(), getConversation: jest.fn(),
   sendMessage: jest.fn(), deleteConversation: jest.fn(),
@@ -18,6 +16,10 @@ function renderPage() {
     <AssistantPage />
   </MemoryRouter>);
 }
+
+const openTab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
+const openHistory = () => openTab(/Conversation history/);
+const openChat = () => openTab(/^Assistant/);
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -30,6 +32,7 @@ test('late initial conversation cannot overwrite the chat selected afterwards', 
   getConversation.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
     .mockResolvedValueOnce({ messages: [{ id: 2, content: 'Current reply' }] });
   renderPage();
+  openHistory();
   fireEvent.click(await screen.findByTitle('Chat B'));
   await screen.findByText('Current reply');
   await act(async () => { finishOld({ messages: [{ id: 1, content: 'Stale reply' }] }); });
@@ -41,11 +44,12 @@ test('new chat stays empty when the previous conversation arrives late', async (
   let finishOld;
   getConversation.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }));
   renderPage();
+  openHistory();
   await screen.findByTitle('Chat A');
   fireEvent.click(screen.getByRole('button', { name: /New chat/ }));
   await act(async () => { finishOld({ messages: [{ id: 1, content: 'Stale reply' }] }); });
   expect(screen.queryByText('Stale reply')).not.toBeInTheDocument();
-  expect(screen.getByText('How can I help, Test?')).toBeInTheDocument();
+  expect(screen.getByText('How can I make your day easier?')).toBeInTheDocument();
 });
 
 test('one in-flight message prevents duplicates and conversation switching', async () => {
@@ -59,10 +63,13 @@ test('one in-flight message prevents duplicates and conversation switching', asy
   fireEvent.change(input, { target: { value: 'Another question' } });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(sendMessage).toHaveBeenCalledTimes(1);
-  expect(screen.getByTitle('Chat B')).toBeDisabled();
   expect(screen.getByRole('button', { name: /New chat/ })).toBeDisabled();
+  openHistory();
+  expect(screen.getByTitle('Chat B')).toBeDisabled();
+  openChat();
   await act(async () => { finishSend({ response: 'Done', conversation_id: 'a', action: 'chat' }); });
   expect(screen.getByText('Done')).toBeInTheDocument();
+  openHistory();
   expect(screen.getByTitle('Chat B')).toBeEnabled();
 });
 
@@ -87,11 +94,13 @@ test('deleting an old chat does not clear the chat selected while deletion was p
   try {
     renderPage();
     await waitFor(() => expect(screen.getByLabelText('Message the assistant')).toBeEnabled());
+    openHistory();
     fireEvent.click(screen.getByLabelText('Delete Chat A'));
     fireEvent.click(screen.getByTitle('Chat B'));
     await screen.findByText('Keep this reply');
     await act(async () => { finishDelete(); });
     expect(screen.getByText('Keep this reply')).toBeInTheDocument();
+    openHistory();
     expect(screen.queryByTitle('Chat A')).not.toBeInTheDocument();
   } finally {
     confirm.mockRestore();
@@ -101,5 +110,5 @@ test('deleting an old chat does not clear the chat selected while deletion was p
 test('the chat header uses the assistant mark from the sidebar, not a robot icon', () => {
   renderPage();
   expect(document.querySelector('.assistant-chat-header .assistant-glyph')).not.toBeNull();
-  expect(document.querySelector('.assistant-chat-header .assistant-glyph').getAttribute('style')).toContain('width: 20px');
+  expect(document.querySelector('.assistant-chat-header .assistant-glyph').getAttribute('style')).toContain('width: 18px');
 });

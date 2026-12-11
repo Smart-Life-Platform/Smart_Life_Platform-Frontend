@@ -12,6 +12,7 @@ const today = () => new Date().toLocaleDateString('en-US', { month: 'short', day
 
 export default function GoogleCalendarCard() {
   const [status, setStatus] = useState({ connected: false, connection: null });
+  const [needsReauth, setNeedsReauth] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -56,9 +57,15 @@ export default function GoogleCalendarCard() {
     setError('');
     setMessage('');
     try {
-      await syncGoogleCalendar();
+      const result = await syncGoogleCalendar();
       const data = await getGoogleCalendarStatus();
       setStatus(data || { connected: false });
+      if (result?.requires_reauthorization || result?.success === false) {
+        setNeedsReauth(Boolean(result?.requires_reauthorization));
+        setError(errorText(result?.message || result?.detail, 'Google Calendar permissions need to be reauthorized. Please reconnect.'));
+        return;
+      }
+      setNeedsReauth(false);
       setMessage(`Synced ${today()}.`);
     } catch (syncError) {
       setError(errorText(syncError, 'Could not sync Google Calendar.'));
@@ -68,6 +75,7 @@ export default function GoogleCalendarCard() {
   }
 
   const connection = status?.connection;
+  const reauthRequired = needsReauth || Boolean(status?.requires_reauthorization) || (Boolean(connection) && connection?.is_active === false);
   // Guard against non-string fields: React renders an object as "[object Object]".
   const googleEmail = typeof connection?.google_email === 'string' ? connection.google_email : '';
   const lastSync = typeof connection?.last_sync_at === 'string' ? new Date(connection.last_sync_at) : null;
@@ -90,7 +98,17 @@ export default function GoogleCalendarCard() {
         {error && <p className="form-error">{error}</p>}
       </div>
       <div className="integration-actions">
-        {status?.connected ? (
+        {reauthRequired ? (
+          <>
+            <span className="integration-badge">Reconnect needed</span>
+            <button type="button" className="primary-button" onClick={connect} disabled={busy}>
+              {busy ? 'Opening…' : 'Reconnect Google Calendar'}
+            </button>
+            {status?.connected && (
+              <button type="button" className="ghost-button" onClick={disconnect} disabled={busy}>Disconnect</button>
+            )}
+          </>
+        ) : status?.connected ? (
           <>
             <span className="integration-badge">Connected</span>
             <button type="button" className="ghost-button" onClick={sync} disabled={busy}>Sync now</button>
