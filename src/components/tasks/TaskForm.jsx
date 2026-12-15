@@ -47,7 +47,7 @@ const REMINDERS = [
   { value: '1d', label: '1 day before' },
 ];
 
-export default function TaskForm({ date, task, statuses = [], categories = [], assignees = [], onClose, onSubmit }) {
+export default function TaskForm({ date, task, statuses = [], categories = [], assignees = [], boardName, onClose, onSubmit }) {
   const [form, setForm] = useState({
     title: task?.title || '',
     description: task?.description || '',
@@ -193,6 +193,7 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
           <div>
             <h2>{isEditing ? 'Edit task' : 'Create new task'}</h2>
             <p>Add the details. Keep your next step clear.</p>
+            {boardName && <p className="task-dialog-board">Board · {boardName}</p>}
           </div>
           <button type="button" className="close-button" aria-label="Close" onClick={onClose}><UilTimes size="18" /></button>
         </header>

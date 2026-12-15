@@ -52,7 +52,7 @@ export default function PlannerPage() {
     tasks, overdueTasks, calendarTasks, statuses, categories, priorities, loading, loadTasks, loadCalendarTasks,
     createTask, updateTask, setTaskStatus, deleteTask,
   } = useTaskContext();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const showCalendar = searchParams.get('view') === 'calendar';
   const [calendarView, setCalendarView] = useState('week');
   const [selectedTask, setSelectedTask] = useState(null);
@@ -165,6 +165,16 @@ export default function PlannerPage() {
     if (match.event_date) resetToToday(match.event_date);
     setSelectedEvent(match);
   }, [eventParam, events, resetToToday]);
+
+  useEffect(() => {
+    if (searchParams.get('createEvent') !== '1') return;
+    setEventForm({ date: dateKey(new Date()), event: null, clickTime: null });
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('createEvent');
+      return next;
+    }, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const openCreate = (date = todayKey()) => {
     if (!isWithinWindow(date, preferences.schedulingWeeks)) {

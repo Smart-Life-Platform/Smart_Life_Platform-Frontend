@@ -24,6 +24,7 @@ import useThemeSync from '../hooks/useThemeSync';
 import WorkspaceHeader from '../components/layout/WorkspaceHeader';
 import NotificationsPage from '../pages/NotificationsPage';
 import { NotificationsProvider } from '../context/NotificationsContext';
+import OverviewPage from '../pages/OverviewPage';
 
 /** The planner page now only hosts the calendar view; the board lives in /kanban. */
 function PlannerRoute() {
@@ -78,8 +79,8 @@ export default function AppRoutes() {
         {/* Protected routes */}
         <Route element={<ProtectedRoute />}>
           <Route>
-            <Route path="/" element={<Navigate to="/kanban" replace />} />
-            <Route path="/overview" element={<NotFoundPage />} />
+            <Route path="/" element={<Navigate to="/overview" replace />} />
+            <Route path="/overview" element={<OverviewPage />} />
             <Route path="/planner" element={<PlannerRoute />} />
             <Route path="/kanban" element={<KanbanPage />} />
             <Route path="/budget" element={<BudgetPage />} />
