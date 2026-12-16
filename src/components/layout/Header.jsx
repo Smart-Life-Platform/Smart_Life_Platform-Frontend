@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
-import { UilBars, UilCalendarAlt, UilHome, UilMoon, UilPlus, UilSort, UilSun, UilWallet, UilX } from '@iconscout/react-unicons';
+import { UilCalendarAlt, UilHome, UilMoon, UilPlus, UilSort, UilSun, UilWallet } from '@iconscout/react-unicons';
 import { useAuth } from '../../context/AuthContext';
 import { useTaskContext } from '../../context/TaskContext';
 import UserMenu from './UserMenu';
@@ -19,7 +19,7 @@ const items = [
   { to: '/budget', Icon: UilWallet, label: 'Budget' },
 ];
 
-export default function Header({ collapsed = false }) {
+export default function Header({ collapsed = false, mobileOpen = false, onCloseMobile = () => {} }) {
   const { isAuthenticated, user } = useAuth();
   const { boards, activeBoard, setActiveBoard, tasks, loadMetadata, createBoardForUser } = useTaskContext();
   // Personal / public / other space of the selected board, plus every board grouped
@@ -30,7 +30,6 @@ export default function Header({ collapsed = false }) {
   const [boardModal, setBoardModal] = useState(false);
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
   const [theme, setTheme] = useState(readLocalTheme());
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const switcherRef = useRef(null);
 
   const boardLabel = activeBoard?.name || (boards.length ? 'Select board' : 'No boards yet');
@@ -42,10 +41,18 @@ export default function Header({ collapsed = false }) {
     });
   }, [boards.length, loadMetadata]);
 
+  useEffect(() => {
+    function syncTheme() {
+      setTheme(readLocalTheme());
+    }
+    window.addEventListener('smart-life-theme-change', syncTheme);
+    return () => window.removeEventListener('smart-life-theme-change', syncTheme);
+  }, []);
+
   function selectBoard(board) {
     setActiveBoard(board);
     setBoardMenuOpen(false);
-    setMobileMenuOpen(false);
+    onCloseMobile();
     navigate('/kanban');
   }
 
@@ -67,6 +74,15 @@ export default function Header({ collapsed = false }) {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [boardMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') onCloseMobile();
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen, onCloseMobile]);
 
   const pathname = location.pathname;
   const onCalendar = pathname === '/planner' && location.search.includes('view=calendar');
@@ -92,33 +108,18 @@ export default function Header({ collapsed = false }) {
 
   return (
     <>
-      {/* Mobile burger menu button */}
-      <button 
-        className="mobile-menu-toggle" 
-        onClick={() => setMobileMenuOpen(true)}
-        aria-label="Open menu"
-      >
-        <UilBars size="24" />
-      </button>
-      
-      {/* Mobile sidebar overlay */}
-      {mobileMenuOpen && (
-        <div className="mobile-sidebar-overlay" onClick={() => setMobileMenuOpen(false)} />
+      {mobileOpen && (
+        <button
+          type="button"
+          className="mobile-sidebar-overlay"
+          onClick={onCloseMobile}
+          aria-label="Close navigation panel"
+        />
       )}
       
-      <aside className={`app-sidebar${!isAuthenticated ? ' auth-sidebar' : ''}${collapsed ? ' sidebar-collapsed' : ''}${mobileMenuOpen ? ' mobile-open' : ''}`}>
+      <aside id="app-navigation-panel" className={`app-sidebar${!isAuthenticated ? ' auth-sidebar' : ''}${collapsed ? ' sidebar-collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
         <img src={theme === 'dark' ? logoDark : logo} style={{ width: '140px', height: 'auto' }} alt="Avenor" />
         
-        {/* Mobile close button */}
-        <button 
-          className="mobile-sidebar-close" 
-          onClick={() => setMobileMenuOpen(false)}
-          aria-label="Close menu"
-        >
-          <UilX size="24" />
-        </button>
-
-
       {isAuthenticated && (
         <>
           {/* The label follows the selected board: a board of the user's own with no
@@ -174,7 +175,7 @@ export default function Header({ collapsed = false }) {
                 key={item.label} 
                 to={item.to} 
                 className={`nav-link${isActive(item) ? ' active' : ''}`}
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={onCloseMobile}
               >
                 {item.icon
                   ? <span className={`nav-icon icon-${item.icon}`} aria-hidden="true" />
@@ -187,9 +188,9 @@ export default function Header({ collapsed = false }) {
           <div className="sidebar-section-label">MY BOARDS <button aria-label="Add board" onClick={() => setBoardModal(true)}><UilPlus size="15" /></button></div>
           <nav className="sidebar-boards">
             {boards.length > 0 ? (
-              boards.map((board, index) => <button className={`sidebar-board${String(board.id) === String(activeBoard?.id) ? ' active' : ''}`} title={spaceTitle(spaceFor(board), board)} onClick={() => { setActiveBoard(board); setMobileMenuOpen(false); navigate('/kanban'); }} key={board.id}><i className={`board-dot ${['purple', 'blue', 'green'][index % 3]}`} />{board.name}</button>)
+              boards.map((board, index) => <button className={`sidebar-board${String(board.id) === String(activeBoard?.id) ? ' active' : ''}`} title={spaceTitle(spaceFor(board), board)} onClick={() => { setActiveBoard(board); onCloseMobile(); navigate('/kanban'); }} key={board.id}><i className={`board-dot ${['purple', 'blue', 'green'][index % 3]}`} />{board.name}</button>)
             ) : (
-              <button className="sidebar-board empty-state" onClick={() => { setBoardModal(true); setMobileMenuOpen(false); }}>
+              <button className="sidebar-board empty-state" onClick={() => { setBoardModal(true); onCloseMobile(); }}>
                 <span className="empty-text">No boards yet. Create one!</span>
               </button>
             )}

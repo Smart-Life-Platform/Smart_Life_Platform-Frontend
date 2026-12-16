@@ -230,6 +230,29 @@
     align-self: flex-start;
     margin-top: 0;
   }
+
+  .notifications-page-title-row h1 {
+    font-size: 24px;
+  }
+
+  .notifications-page-body {
+    gap: 22px;
+    padding-top: 20px;
+  }
+
+  .notifications-day-list .notification-item {
+    height: auto;
+    min-height: 72px;
+    max-height: none;
+    padding: 10px 12px;
+  }
+
+  .notifications-day-list .notification-item-body span {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 
 /* Dark mode for notifications */

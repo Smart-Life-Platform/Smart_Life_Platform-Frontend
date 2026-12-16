@@ -694,6 +694,17 @@
   .overview-budget-values {
     gap: 7px;
   }
+
+  .overview-brief {
+    gap: 18px;
+  }
+
+  .overview-brief-callout {
+    box-sizing: border-box;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
 }
 
 @media (max-width: 760px) {

@@ -1007,6 +1007,31 @@
   border-color: #3d3d4c;
 }
 
+:root[data-theme='dark'] .calendar-layout .calendar-task {
+  color: var(--color-text-primary);
+  border-color: #3d3d4c;
+  border-left-color: var(--category-color, var(--color-accent));
+  background: #21222d;
+}
+
+:root[data-theme='dark'] .calendar-layout .calendar-task.status-2,
+:root[data-theme='dark'] .calendar-layout .calendar-task.overdue {
+  border-color: #5a52b8;
+  border-left-color: var(--category-color, var(--color-accent));
+  background: #29264a;
+}
+
+:root[data-theme='dark'] .calendar-layout .calendar-task.is-completed {
+  color: #a7aeb8;
+  border-color: #3d3d4c;
+  border-left-color: var(--category-color, var(--color-accent));
+  background: #262b30;
+}
+
+:root[data-theme='dark'] .calendar-layout .month-day .calendar-task {
+  background: #1c1d26;
+}
+
 :root[data-theme='dark'] .calendar-event.overdue {
   background: #29264a;
   border-color: #5a52b8;

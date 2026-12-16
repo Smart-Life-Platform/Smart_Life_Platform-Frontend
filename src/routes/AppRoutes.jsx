@@ -37,6 +37,7 @@ function SiteLayout() {
   const { user, isAuthenticated, loading } = useAuth();
   useThemeSync();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
   const isAuthPage = ['/login', '/register', '/auth/callback', '/google-calendar/callback'].includes(location.pathname.replace(/\/+$/, ''));
 
   // Login, registration and the OAuth callback are standalone screens: no sidebar, no
@@ -52,11 +53,17 @@ function SiteLayout() {
   return (
     <TaskProvider key={user?.id || 'anonymous'}>
       <NotificationsProvider>
-        <Header collapsed={sidebarCollapsed} />
+        <Header
+          collapsed={sidebarCollapsed}
+          mobileOpen={sidebarMobileOpen}
+          onCloseMobile={() => setSidebarMobileOpen(false)}
+        />
         <main className={`site-content${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
           <WorkspaceHeader
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
+            mobileSidebarOpen={sidebarMobileOpen}
+            onToggleMobileSidebar={() => setSidebarMobileOpen((current) => !current)}
           />
           <Outlet />
           <ConnectCalendarPrompt />
