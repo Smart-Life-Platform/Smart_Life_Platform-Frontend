@@ -1,13 +1,15 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
-import { UilCalendarAlt, UilHome, UilPlus, UilSort, UilWallet } from '@iconscout/react-unicons';
+import { UilBars, UilCalendarAlt, UilHome, UilMoon, UilPlus, UilSort, UilSun, UilWallet, UilX } from '@iconscout/react-unicons';
 import { useAuth } from '../../context/AuthContext';
 import { useTaskContext } from '../../context/TaskContext';
 import UserMenu from './UserMenu';
 import CreateBoardModal from '../board/CreateBoardModal';
 import { useBoardSpaces } from '../../hooks/useBoardSpaces';
 import { spaceTitle } from '../../utils/boardSpace';
+import { applyTheme, readLocalTheme } from '../../utils/theme';
 import logo from '../../assets/Logo.svg';
+import logoDark from '../../assets/LogoDark.svg';
 
 const items = [
   { to: '/overview', icon: 'overview', label: 'Overview' },
@@ -27,6 +29,8 @@ export default function Header({ collapsed = false }) {
   const location = useLocation();
   const [boardModal, setBoardModal] = useState(false);
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const [theme, setTheme] = useState(readLocalTheme());
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const switcherRef = useRef(null);
 
   const boardLabel = activeBoard?.name || (boards.length ? 'Select board' : 'No boards yet');
@@ -41,6 +45,7 @@ export default function Header({ collapsed = false }) {
   function selectBoard(board) {
     setActiveBoard(board);
     setBoardMenuOpen(false);
+    setMobileMenuOpen(false);
     navigate('/kanban');
   }
 
@@ -79,9 +84,39 @@ export default function Header({ collapsed = false }) {
     navigate('/kanban');
   }
 
+  function toggleTheme() {
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
+    applyTheme(newTheme);
+  }
+
   return (
-    <aside className={`app-sidebar${!isAuthenticated ? ' auth-sidebar' : ''}${collapsed ? ' sidebar-collapsed' : ''}`}>
-      <img src={logo} style={{ width: '140px', height: 'auto' }} alt="Avenor" />
+    <>
+      {/* Mobile burger menu button */}
+      <button 
+        className="mobile-menu-toggle" 
+        onClick={() => setMobileMenuOpen(true)}
+        aria-label="Open menu"
+      >
+        <UilBars size="24" />
+      </button>
+      
+      {/* Mobile sidebar overlay */}
+      {mobileMenuOpen && (
+        <div className="mobile-sidebar-overlay" onClick={() => setMobileMenuOpen(false)} />
+      )}
+      
+      <aside className={`app-sidebar${!isAuthenticated ? ' auth-sidebar' : ''}${collapsed ? ' sidebar-collapsed' : ''}${mobileMenuOpen ? ' mobile-open' : ''}`}>
+        <img src={theme === 'dark' ? logoDark : logo} style={{ width: '140px', height: 'auto' }} alt="Avenor" />
+        
+        {/* Mobile close button */}
+        <button 
+          className="mobile-sidebar-close" 
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close menu"
+        >
+          <UilX size="24" />
+        </button>
 
 
       {isAuthenticated && (
@@ -135,7 +170,12 @@ export default function Header({ collapsed = false }) {
           </div>
           <nav className="sidebar-nav" aria-label="Main navigation">
             {items.map((item) => (
-              <NavLink key={item.label} to={item.to} className={`nav-link${isActive(item) ? ' active' : ''}`}>
+              <NavLink 
+                key={item.label} 
+                to={item.to} 
+                className={`nav-link${isActive(item) ? ' active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
                 {item.icon
                   ? <span className={`nav-icon icon-${item.icon}`} aria-hidden="true" />
                   : <item.Icon />}
@@ -146,9 +186,19 @@ export default function Header({ collapsed = false }) {
           </nav>
           <div className="sidebar-section-label">MY BOARDS <button aria-label="Add board" onClick={() => setBoardModal(true)}><UilPlus size="15" /></button></div>
           <nav className="sidebar-boards">
-            {boards.map((board, index) => <button className={`sidebar-board${String(board.id) === String(activeBoard?.id) ? ' active' : ''}`} title={spaceTitle(spaceFor(board), board)} onClick={() => { setActiveBoard(board); navigate('/kanban'); }} key={board.id}><i className={`board-dot ${['purple', 'blue', 'green'][index % 3]}`} />{board.name}</button>)}
+            {boards.length > 0 ? (
+              boards.map((board, index) => <button className={`sidebar-board${String(board.id) === String(activeBoard?.id) ? ' active' : ''}`} title={spaceTitle(spaceFor(board), board)} onClick={() => { setActiveBoard(board); setMobileMenuOpen(false); navigate('/kanban'); }} key={board.id}><i className={`board-dot ${['purple', 'blue', 'green'][index % 3]}`} />{board.name}</button>)
+            ) : (
+              <button className="sidebar-board empty-state" onClick={() => { setBoardModal(true); setMobileMenuOpen(false); }}>
+                <span className="empty-text">No boards yet. Create one!</span>
+              </button>
+            )}
           </nav>
           <div className="sidebar-spacer" />
+          <button className="sidebar-theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>
+            {theme === 'light' ? <UilMoon size="18" /> : <UilSun size="18" />}
+            <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+          </button>
           <NavLink className="sidebar-settings" to="/settings">
             <span className="nav-icon icon-settings" aria-hidden="true" />Settings &amp; help
           </NavLink>
@@ -162,5 +212,6 @@ export default function Header({ collapsed = false }) {
         />
       )}
     </aside>
+    </>
   );
 }

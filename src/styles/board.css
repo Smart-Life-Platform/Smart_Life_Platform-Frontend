@@ -142,7 +142,11 @@
   min-height: 410px;
   padding: 9px 6px 7px;
   border-radius: 8px;
-  background: var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+:root[data-theme='dark'] .board-column {
+  background: #21222d;
 }
 
 .column-heading {
@@ -211,6 +215,11 @@
   border-radius: 7px;
   background: var(--color-surface);
   box-shadow: 0 1px 1px var(--color-shadow);
+}
+
+:root[data-theme='dark'] .board-card {
+  background: #21222d;
+  border-color: #3d3d4c;
 }
 
 .card-topline {
@@ -305,6 +314,48 @@
   }
 }
 
+@media (max-width: 768px) {
+  .board-columns {
+    grid-template-columns: repeat(5, minmax(130px, 1fr));
+    gap: 6px;
+  }
+
+  .board-column {
+    min-height: 350px;
+    padding: 8px 4px;
+  }
+
+  .column-heading {
+    font-size: 12px;
+  }
+
+  .board-card {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .board-columns {
+    grid-template-columns: repeat(5, minmax(120px, 1fr));
+    gap: 4px;
+  }
+
+  .board-column {
+    min-height: 300px;
+    padding: 6px 3px;
+  }
+
+  .column-heading {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .board-card {
+    padding: 8px;
+    font-size: 12px;
+  }
+}
+
 /* ---------- Task card (board design) ---------- */
 /* Category + priority flag on top, title, description, subtask progress,
    due date and the AI shortcut in the footer row. */
@@ -314,6 +365,11 @@
   border-radius: 11px;
   background: var(--color-surface);
   box-shadow: 0 1px 2px var(--color-shadow);
+}
+
+:root[data-theme='dark'] .board-card {
+  background: #21222d;
+  border-color: #3d3d4c;
 }
 
 .card-topline {

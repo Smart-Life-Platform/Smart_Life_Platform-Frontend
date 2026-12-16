@@ -177,8 +177,10 @@
 
 .overview-brief-aside {
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 8px;
 }
 
 .overview-brief-aside > span {
@@ -189,7 +191,6 @@
 }
 
 .overview-brief-callout {
-  grid-column: 1 / -1;
   margin: 0;
   padding: 12px 16px;
   border-radius: 8px;
@@ -197,6 +198,9 @@
   background: var(--color-purple);
   font-size: 13px;
   line-height: 1.45;
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .overview-brief-assistant {
@@ -519,7 +523,7 @@
 .overview-progress {
   height: 6px;
   overflow: hidden;
-  margin: 0 -20px 12px;
+  margin: 0 0 12px;
   border-radius: 4px;
   background: var(--color-purple);
 }
@@ -565,6 +569,37 @@
 
 .overview-week > p {
   margin: 12px 0 0;
+}
+
+/* Dark mode for overview */
+:root[data-theme='dark'] .overview-panel {
+  background: #21222d;
+  border-color: #3d3d4c;
+}
+
+:root[data-theme='dark'] .overview-brief-callout {
+  background: #29264a;
+}
+
+:root[data-theme='dark'] .overview-progress {
+  background: #29264a;
+}
+
+:root[data-theme='dark'] .overview-task-check {
+  border-color: #3d3d4c;
+}
+
+:root[data-theme='dark'] .overview-task-check.checked {
+  background: #8478f2;
+  border-color: #8478f2;
+}
+
+:root[data-theme='dark'] .overview-event-date {
+  background: #29264a;
+}
+
+:root[data-theme='dark'] .overview-reminder {
+  background: #1c1d26;
 }
 
 .overview-empty {
@@ -725,12 +760,13 @@
     text-align: left;
   }
 
-  .overview-brief-callout,
+  .overview-brief-callout {
+    text-align: left;
+    white-space: normal;
+  }
+  
   .overview-brief-assistant {
     grid-column: 1;
-  }
-
-  .overview-brief-assistant {
     justify-self: end;
     margin-top: -8px;
   }

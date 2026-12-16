@@ -231,3 +231,25 @@
     margin-top: 0;
   }
 }
+
+/* Dark mode for notifications */
+:root[data-theme='dark'] .notifications-day-list .notification-item:not(.unread) {
+  background: #21222d;
+  border-color: #3d3d4c;
+}
+
+:root[data-theme='dark'] .notifications-day-list .notification-item:not(.unread):hover {
+  background: #1c1d26;
+}
+
+:root[data-theme='dark'] .notifications-day-list .notification-item.unread {
+  background: #29264a;
+}
+
+:root[data-theme='dark'] .notifications-day-list .notification-item.unread:hover {
+  background: #25233d;
+}
+
+:root[data-theme='dark'] .notifications-tabs {
+  border-color: #3d3d4c;
+}

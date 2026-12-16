@@ -73,3 +73,18 @@
     color: var(--color-white);
     background: var(--color-status-danger);
 }
+/* Dark mode for modals */
+:root[data-theme='dark'] .task-modal {
+  background: #21222d;
+  border: 1px solid #3d3d4c;
+}
+
+:root[data-theme='dark'] .secondary-button {
+  background: #21222d;
+  border-color: #3d3d4c;
+  color: #f0f0f5;
+}
+
+:root[data-theme='dark'] .close-button {
+  color: #9a9cab;
+}

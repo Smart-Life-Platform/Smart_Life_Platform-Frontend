@@ -28,11 +28,7 @@ const timeText = (value) => (value ? String(value).slice(0, 5) : '');
 const toAmount = (value) => Number(value || 0);
 
 function formatCurrency(value) {
-  return new Intl.NumberFormat('uk-UA', {
-    style: 'currency',
-    currency: 'UAH',
-    maximumFractionDigits: 0,
-  }).format(toAmount(value));
+  return `${Number(toAmount(value)).toLocaleString('uk-UA', { maximumFractionDigits: 0 })} ₴`;
 }
 
 function formatEventDate(value) {
@@ -136,30 +132,70 @@ export default function OverviewPage() {
     loadBudget();
   }, [loadBudget, loadEvents]);
 
+  // Retry task loading if tasks are empty after initial load
+  useEffect(() => {
+    if (!activeBoard?.id || tasksLoading) return;
+    
+    // Only retry once if tasks array is empty (might be a timing issue with API)
+    if (tasks.length === 0 && overdueTasks.length === 0) {
+      const retryTimer = setTimeout(() => {
+        loadTasks().catch((err) => {
+          console.error('Retry loadTasks failed:', err);
+        });
+      }, 2000); // 2 seconds delay
+      
+      return () => clearTimeout(retryTimer);
+    }
+  }, [activeBoard?.id, tasks.length, overdueTasks.length, tasksLoading, loadTasks]);
+
+  // Retry calendar tasks loading if empty
+  useEffect(() => {
+    if (!activeBoard?.id || tasksLoading) return;
+    
+    if (calendarTasks.length === 0) {
+      const retryTimer = setTimeout(() => {
+        loadCalendarTasks('week', todayKey).catch((err) => {
+          console.error('Retry loadCalendarTasks failed:', err);
+        });
+      }, 2000);
+      
+      return () => clearTimeout(retryTimer);
+    }
+  }, [activeBoard?.id, calendarTasks.length, tasksLoading, loadCalendarTasks, todayKey]);
+
   const todayTasks = useMemo(
     () => tasks.filter((task) => task.due_date === todayKey),
     [tasks, todayKey]
   );
+  
+  const weekStart = dateKey(startOfWeek(new Date()));
+  const weekEndDate = new Date(`${weekStart}T00:00:00`);
+  weekEndDate.setDate(weekEndDate.getDate() + 6);
+  const weekEnd = dateKey(weekEndDate);
+  
   const visibleTasks = useMemo(() => {
     if (taskTab === 'overdue') {
       const overdueIds = new Set(overdueTasks.map((task) => String(task.id)));
       return tasks.filter((task) => overdueIds.has(String(task.id)) && !taskIsCompleted(task, statuses));
     }
     if (taskTab === 'upcoming') {
-      return tasks.filter((task) => task.due_date && task.due_date > todayKey)
+      return tasks.filter((task) => 
+        task.due_date && task.due_date > todayKey && task.due_date <= weekEnd
+      )
         .sort((first, second) => first.due_date.localeCompare(second.due_date));
     }
     return todayTasks;
-  }, [overdueTasks, statuses, taskTab, tasks, todayKey, todayTasks]);
+  }, [overdueTasks, statuses, taskTab, tasks, todayKey, todayTasks, weekEnd]);
   const completedToday = todayTasks.filter((task) => taskIsCompleted(task, statuses)).length;
 
   const weekTasks = useMemo(() => {
-    const first = dateKey(startOfWeek(new Date()));
-    const lastDate = new Date(`${first}T00:00:00`);
-    lastDate.setDate(lastDate.getDate() + 6);
-    const last = dateKey(lastDate);
-    return calendarTasks.filter((task) => task.due_date && task.due_date >= first && task.due_date <= last);
-  }, [calendarTasks]);
+    return tasks.filter((task) => 
+      task.due_date && (
+        (task.due_date >= weekStart && task.due_date <= weekEnd) || // Tasks in current week
+        task.due_date < todayKey // Overdue tasks
+      )
+    );
+  }, [tasks, weekStart, weekEnd, todayKey]);
   const completedWeek = weekTasks.filter((task) => taskIsCompleted(task, statuses)).length;
   const weekProgress = weekTasks.length ? Math.round((completedWeek / weekTasks.length) * 100) : 0;
   const income = toAmount(summary?.income);
@@ -349,8 +385,8 @@ export default function OverviewPage() {
         </div>
         <div className="overview-brief-aside">
           <span>Connected to your space · Updated just now</span>
+          <p className="overview-brief-callout">Start with your focus plan. Leave a 30-minute buffer before {upcomingEvents[0]?.title || 'your next event'}.</p>
         </div>
-        <p className="overview-brief-callout">Start with your focus plan. Leave a 30-minute buffer before {upcomingEvents[0]?.title || 'your next event'}.</p>
         <button type="button" className="overview-brief-assistant" onClick={() => navigate('/ai-assistant')}>Open AI Assistant <UilArrowRight size="14" /></button>
       </section>
 
