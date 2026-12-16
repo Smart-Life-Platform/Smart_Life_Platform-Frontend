@@ -9,9 +9,30 @@
   --b-green: var(--color-green, #3f8a68);
   --b-red: var(--color-red, #b0455f);
   --b-yellow: var(--color-yellow, #e0a93b);
+  --b-warn: #a77a3b;
+  --b-danger-bg: var(--color-status-danger-surface, #fdf1f4);
+  --b-border-hover: #d9d9e3;
+  --b-shadow: rgba(20, 20, 40, .12);
+  --b-shadow-lg: rgba(20, 20, 40, .22);
+  --b-scrim: rgba(20, 20, 30, .4);
+  --b-cat-other: #2b2b33;
   color: var(--b-text);
   font-size: 11px;
 }
+
+:root[data-theme='dark'] .budget-page {
+  --b-warn: #b8893f;
+  --b-border-hover: #4a4a5e;
+  --b-shadow: rgba(0, 0, 0, .45);
+  --b-shadow-lg: rgba(0, 0, 0, .6);
+  --b-scrim: rgba(0, 0, 0, .6);
+  --b-cat-other: #c9c9d3;
+  color-scheme: dark;
+}
+:root[data-theme='dark'] .budget-page .b-link { 
+  color: var(--b-accent); 
+} 
+
 .budget-page * { 
   box-sizing: border-box; 
 }
@@ -31,13 +52,15 @@
 .budget-page .b-card__title { 
   margin-bottom: 12px; 
 }
+
 .budget-page .b-card__head .b-card__title { 
   margin-bottom: 0; 
 }
 
 /* ---------- шапка сторінки ---------- */
 .budget-head { 
-  padding: 20px 20px 0 20px; 
+  padding-top: 20px; 
+  padding-bottom: 20px; 
   background: var(--b-surface); 
 }
 
@@ -47,31 +70,33 @@
   justify-content: space-between; 
   gap: 16px; 
   flex-wrap: wrap; 
-  margin-bottom: 16px;
+  margin-bottom: 16px; 
+  margin-left: 25px;
 }
 
 .budget-head h1 { 
-  font-size: 21px; 
-  font-weight: 600; 
+  font-size: 28px; 
+  font-weight: 400; 
 }
 
 .budget-toolbar { 
   display: flex; 
   gap: 10px; 
   align-items: center; 
+  margin-right: 25px;
 }
 
 .b-pill {
   display: inline-flex; 
   align-items: center; 
-  gap: 8px; 
+  gap: 12px; 
   height: 30px; 
-  padding: 0 10px;
+  padding: 0 8px;
   border: 1px solid var(--b-border); 
-  border-radius: 7px; 
+  border-radius: 8px; 
   background: var(--b-surface); 
   color: var(--b-text); 
-  font-size: 10px;
+  font-size: 16px;
 }
 
 .account-select { 
@@ -90,7 +115,7 @@
 .month-switcher__label { 
   min-width: 118px; 
   text-align: center; 
-  font-weight: 500; 
+  font-weight: 400; 
 }
 
 .b-icon-btn { 
@@ -114,6 +139,7 @@
   display: flex; 
   gap: 8px; 
   padding-bottom: 0; 
+  margin-left: 30px;
 }
 
 .budget-tabs button {
@@ -124,7 +150,8 @@
   border-radius: 6px 6px 0 0;
   background: var(--b-bg); 
   color: var(--b-muted); 
-  font-size: 10px; 
+  font-size: 16px; 
+  font-weight: 400;
   cursor: pointer;
 }
 
@@ -153,7 +180,7 @@
 .b-card__title { 
   font-size: 11px; 
   font-weight: 600; 
-  -bottom: 12px; 
+  margin-bottom: 12px; 
 }
 
 .b-card__head { 
@@ -181,8 +208,7 @@
 .b-error { 
   color: var(--b-red); 
   margin: 0; 
-  font-size: 10px; 
-}
+  font-size: 10px; }
 
 .b-stats { 
   display: grid; 
@@ -223,6 +249,7 @@
   grid-template-columns: minmax(250px, 1fr) minmax(0, 1.7fr); 
   align-items: stretch; 
 }
+
 .budget-grid--overview > .b-card:first-child { 
   display: flex; 
   flex-direction: column; 
@@ -288,14 +315,14 @@
 }
 
 .donut__footer { 
-  width: 100%; 
-  margin-top: auto; 
-  display: flex; 
-  justify-content: space-between; 
-  padding-top: 10px; 
-  border-top: 1px solid var(--b-border); 
-  font-size: 9px; 
-  color: var(--b-muted); 
+  width: 100%;
+   margin-top: auto; 
+   display: flex; 
+   justify-content: space-between; 
+   padding-top: 10px; 
+   border-top: 1px solid var(--b-border); 
+   font-size: 9px; 
+   color: var(--b-muted); 
 }
 
 .donut__footer strong { 
@@ -449,7 +476,6 @@
   filter: brightness(1.06); 
 }
 
-
 .tx-filters { 
   display: flex; 
   align-items: center; 
@@ -502,8 +528,7 @@
   border-bottom: 0; 
 }
 
-.tx-list__info { 
-  flex: 1; 
+.tx-list__info { flex: 1; 
   min-width: 0; 
   display: flex; 
   flex-direction: column; 
@@ -522,7 +547,7 @@
 
 .tx-list__amount { 
   font-size: 10px; 
-  font-weight: 500; 
+  font-weight: 500;
   white-space: nowrap; 
 }
 
@@ -550,9 +575,10 @@
 /* ---------- покупки ---------- */
 .shopping { 
   display: grid; 
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); 
-  gap: 14px; align-items: start; 
-}
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px; 
+  align-items: start; 
+  }
 
 .shopping__list header { 
   display: flex; 
@@ -588,7 +614,6 @@
 .shopping li input[type='checkbox'] { 
   accent-color: var(--b-accent); 
 }
-
 .shopping li small { 
   color: var(--b-muted); 
 }
@@ -597,6 +622,7 @@
   text-decoration: line-through; 
   color: var(--b-muted); 
 }
+
 .shopping__add { 
   display: flex; 
   gap: 8px; 
@@ -611,7 +637,7 @@
   display: flex; 
   align-items: center; 
   justify-content: center; 
-  background: rgba(20, 20, 30, .4); 
+  background: var(--b-scrim, rgba(20, 20, 30, .4)); 
 }
 
 .b-modal { 
@@ -642,85 +668,7 @@
   border-top: 1px solid var(--b-border); 
   cursor: pointer; 
 }
+
 .b-modal__row input { 
   accent-color: var(--b-accent); 
-}
-
-
-/* --- перебиваємо глобальні стилі форм сайту --- */
-.budget-page label,
-.budget-page input,
-.budget-page select,
-.budget-page textarea { 
-  margin: 0; 
-  box-sizing: border-box; 
-  letter-spacing: normal; 
-  text-transform: none; 
-}
-
-.budget-page .tx-form label { 
-  display: flex; 
-  flex-direction: column; 
-  gap: 5px; 
-  font-size: 9px; 
-  font-weight: 400; 
-  color: var(--b-muted); 
-}
-
-.budget-page .tx-form input,
-.budget-page .tx-form select { 
-  height: 32px; 
-  padding: 0 10px; 
-  font-size: 10px; 
-  font-weight: 400; 
-  line-height: 1.2; 
-}
-
-.budget-page .tx-form textarea { 
-  min-height: 60px; 
-  padding: 8px 10px; 
-  font-size: 10px; 
-  font-weight: 400; 
-}
-
-
-.budget-page .tx-filters { 
-  align-items: center; 
-}
-
-.budget-page .tx-filters select { 
-  width: auto; 
-  height: 28px; 
-  padding: 0 8px; 
-  font-size: 9px; 
-  font-weight: 400; 
-  line-height: 1.2; 
-}
-
-.budget-page .tx-filters__month { 
-  display: inline-flex; 
-  align-items: center; 
-  gap: 4px; 
-  height: 28px; 
-  padding: 0 0 0 8px; 
-}
-
-.budget-page .tx-filters__month select { 
-  height: 26px; 
-  border: 0; 
-  background: transparent; 
-}
-
-.budget-page .budget-head h1 { 
-  font-family: inherit; 
-  font-weight: 500; 
-}
-
-.budget-page button:focus:not(:focus-visible) { 
-  outline: none; 
-}
-
-.budget-page .budget-tabs button:focus-visible { 
-  outline: 2px solid var(--b-accent); 
-  outline-offset: 2px; 
 }

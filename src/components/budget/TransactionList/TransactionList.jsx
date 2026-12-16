@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UilTrashAlt } from '@iconscout/react-unicons';
 import { getIcon } from '../icons';
-import { formatMoney, formatDate } from '../budgetUtils';
+import { formatMoney, formatDate, categoryColor } from '../budgetUtils';
 import Modal from '../ui/Modal';
 
 export default function TransactionList({ records, categories, onDelete }) {
@@ -25,7 +25,7 @@ export default function TransactionList({ records, categories, onDelete }) {
           const Icon = getIcon(cat?.icon);
           return (
             <li key={r.id} className="tx-list__item">
-              <span className="b-icon-circle" style={{ color: cat?.color }}>
+              <span className="b-icon-circle" style={{ color: categoryColor(cat?.color) }}>
                 <Icon size="15" />
               </span>
               <div className="tx-list__info">

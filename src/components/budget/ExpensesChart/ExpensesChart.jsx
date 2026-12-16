@@ -1,8 +1,8 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
-import { formatMoney } from '../budgetUtils';
+import { formatMoney, categoryColor } from '../budgetUtils';
 
 export default function ExpensesChart({ items, total, caption }) {
-  const data = items.map(({ category, total: value }) => ({ name: category.name, value, color: category.color, id: category.id }));
+  const data = items.map(({ category, total: value }) => ({ name: category.name, value, color: categoryColor(category.color), id: category.id }));
   return (
     <div className="donut">
       <div className="donut__ring">

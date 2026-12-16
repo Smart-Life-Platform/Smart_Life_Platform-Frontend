@@ -40,3 +40,6 @@ export const expensesByCategory = (records, categories) => {
     .filter((x) => x.total > 0)
     .sort((a, b) => b.total - a.total);
 };
+
+
+export const categoryColor = (color) => (String(color || '').toLowerCase() === '#2b2b33' ? 'var(--b-cat-other, #2b2b33)' : color);
