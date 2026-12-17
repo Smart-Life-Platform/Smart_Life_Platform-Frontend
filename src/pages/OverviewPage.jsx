@@ -163,20 +163,32 @@ export default function OverviewPage() {
     }
   }, [activeBoard?.id, calendarTasks.length, tasksLoading, loadCalendarTasks, todayKey]);
 
-  const todayTasks = useMemo(
-    () => tasks.filter((task) => task.due_date === todayKey),
-    [tasks, todayKey]
-  );
+  const isTaskDone = (task) => {
+    if (taskIsCompleted(task, statuses)) return true;
+    const taskBoardId = task.board_id ?? task.board?.id ?? task.board;
+    if (!taskBoardId) return false;
+    const boardStatuses = statuses
+      .filter((status) => String(status.board_id ?? status.board?.id ?? status.board) === String(taskBoardId))
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    if (boardStatuses.length < 2) return false;
+    const currentStatusId = task.status_id ?? task.status?.id ?? task.status;
+    return String(boardStatuses[boardStatuses.length - 1]?.id) === String(currentStatusId);
+  };
+
+  const todayTasks = useMemo(() => {
+    const overdueIds = new Set(overdueTasks.map((task) => String(task.id)));
+    return tasks.filter((task) => task.due_date === todayKey || (overdueIds.has(String(task.id)) && !isTaskDone(task)));
+  }, [tasks, todayKey, overdueTasks, statuses]); // eslint-disable-line react-hooks/exhaustive-deps
   
   const weekStart = dateKey(startOfWeek(new Date()));
   const weekEndDate = new Date(`${weekStart}T00:00:00`);
   weekEndDate.setDate(weekEndDate.getDate() + 6);
   const weekEnd = dateKey(weekEndDate);
-  
+
   const visibleTasks = useMemo(() => {
     if (taskTab === 'overdue') {
       const overdueIds = new Set(overdueTasks.map((task) => String(task.id)));
-      return tasks.filter((task) => overdueIds.has(String(task.id)) && !taskIsCompleted(task, statuses));
+      return tasks.filter((task) => overdueIds.has(String(task.id)) && !isTaskDone(task));
     }
     if (taskTab === 'upcoming') {
       return tasks.filter((task) => 
@@ -185,8 +197,7 @@ export default function OverviewPage() {
         .sort((first, second) => first.due_date.localeCompare(second.due_date));
     }
     return todayTasks;
-  }, [overdueTasks, statuses, taskTab, tasks, todayKey, todayTasks, weekEnd]);
-  const completedToday = todayTasks.filter((task) => taskIsCompleted(task, statuses)).length;
+  }, [overdueTasks, statuses, taskTab, tasks, todayKey, todayTasks, weekEnd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const weekTasks = useMemo(() => {
     return tasks.filter((task) => 
@@ -196,7 +207,7 @@ export default function OverviewPage() {
       )
     );
   }, [tasks, weekStart, weekEnd, todayKey]);
-  const completedWeek = weekTasks.filter((task) => taskIsCompleted(task, statuses)).length;
+  const completedWeek = weekTasks.filter((task) => isTaskDone(task)).length;
   const weekProgress = weekTasks.length ? Math.round((completedWeek / weekTasks.length) * 100) : 0;
   const income = toAmount(summary?.income);
   const expense = toAmount(summary?.expense);
@@ -301,17 +312,32 @@ export default function OverviewPage() {
   }
 
   async function toggleTask(task) {
-    const completed = taskIsCompleted(task, statuses);
-    const targetStatus = statuses.find((status) => statusIsCompleted(status) === !completed);
-    if (!targetStatus) {
-      setPageError(completed
-        ? 'Add a non-completed status to this board to reopen tasks.'
-        : 'Add a completed status to this board to complete tasks.');
-      return;
-    }
+    const taskBoardId = task.board_id ?? task.board?.id ?? task.board;
+    const boardStatuses = taskBoardId
+      ? statuses
+        .filter((status) => String(status.board_id ?? status.board?.id ?? status.board) === String(taskBoardId))
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      : [];
+    const currentStatusId = task.status_id ?? task.status?.id ?? task.status;
+    const completed = taskIsCompleted(task, boardStatuses)
+      || (boardStatuses.length > 1 && String(boardStatuses[boardStatuses.length - 1]?.id) === String(currentStatusId));
+
     setPageError('');
     try {
-      await setTaskStatus(task.id, targetStatus.name, targetStatus.id);
+      if (boardStatuses.length > 0) {
+        const targetStatus = completed
+          ? boardStatuses.find((status) => !statusIsCompleted(status) && String(status.id) !== String(currentStatusId)) || boardStatuses[0]
+          : boardStatuses.find((status) => statusIsCompleted(status)) || boardStatuses[boardStatuses.length - 1];
+        if (!targetStatus || String(targetStatus.id) === String(currentStatusId)) {
+          setPageError(completed
+            ? 'Add a non-completed status to this board to reopen tasks.'
+            : 'Add a completed status to this board to complete tasks.');
+          return;
+        }
+        await setTaskStatus(task.id, targetStatus.name, targetStatus.id);
+      } else {
+        await setTaskStatus(task.id, undefined, undefined, !completed);
+      }
     } catch (requestError) {
       setPageError(requestError.message || 'Unable to update task status.');
     }
@@ -394,7 +420,7 @@ export default function OverviewPage() {
         <section className="overview-panel overview-tasks">
           <header className="overview-panel-header">
             <h2>My tasks</h2>
-            <span><b>{completedToday}</b> of {todayTasks.length} completed</span>
+            <span><b>{completedWeek}</b> of {weekTasks.length} completed</span>
           </header>
           <nav className="overview-task-tabs" aria-label="Task filters">
             {[
@@ -409,7 +435,7 @@ export default function OverviewPage() {
             {tasksLoading && !tasks.length && <p className="overview-empty">Loading tasks…</p>}
             {!tasksLoading && visibleTasks.length === 0 && <p className="overview-empty">No {taskTab === 'today' ? 'tasks due today' : taskTab === 'upcoming' ? 'upcoming tasks' : 'overdue tasks'}.</p>}
             {visibleTasks.slice(0, 6).map((task) => {
-              const isDone = taskIsCompleted(task, statuses);
+              const isDone = isTaskDone(task);
               const categoryId = task.category_id ?? task.category?.id ?? task.category;
               const category = categories.find((item) => String(item.id) === String(categoryId));
               const priority = priorityName(task.priority) || 'medium';

@@ -95,4 +95,11 @@ export const updateTask = (id, payload) => apiClient.put(`/tasks/tasks/${id}/`, 
 export const patchTask = (id, payload) => apiClient.patch(`/tasks/tasks/${id}/`, normalizeTaskPayload(payload)).then((response) => response.data);
 export const deleteTask = (id) => apiClient.delete(`/tasks/tasks/${id}/`);
 export const completeTask = (id) => apiClient.post(`/tasks/tasks/${id}/complete/`).then((response) => response.data);
-export const setTaskStatus = (id, status) => apiClient.post(`/tasks/tasks/${id}/set_status/`, { status }).then((response) => response.data);
+export const setTaskStatus = (id, status, statusId, isCompleted) => {
+  const payload = statusId !== undefined && statusId !== null
+    ? { status_id: statusId }
+    : typeof isCompleted === 'boolean'
+      ? { is_completed: isCompleted }
+      : { status };
+  return apiClient.post(`/tasks/tasks/${id}/set_status/`, payload).then((response) => response.data);
+};

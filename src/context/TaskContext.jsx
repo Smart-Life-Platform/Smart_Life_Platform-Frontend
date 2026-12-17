@@ -340,13 +340,13 @@ export function TaskProvider({ children }) {
     return updatedTask;
   }, [activeBoard, tasks]);
 
-  const setTaskStatus = useCallback(async (id, statusOrName, statusId) => {
+  const setTaskStatus = useCallback(async (id, statusOrName, statusId, isCompleted) => {
     const statusName = typeof statusOrName === 'string' ? statusOrName : statusOrName?.name;
     const resolvedStatusId = statusId ?? (typeof statusOrName === 'object' ? statusOrName?.id : undefined);
 
     let task;
     try {
-      task = await setTaskStatusRequest(id, statusName);
+      task = await setTaskStatusRequest(id, statusName, resolvedStatusId, isCompleted);
     } catch (setStatusError) {
       if (resolvedStatusId !== undefined) {
         task = await updateTaskRequest(id, { status_id: resolvedStatusId });

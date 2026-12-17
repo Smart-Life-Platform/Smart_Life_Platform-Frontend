@@ -540,10 +540,33 @@
 }
 
 .assistant-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin: 0;
   padding: 8px 18px;
   color: var(--color-status-error-muted);
   font-size: 11px;
+}
+
+.assistant-retry {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assistant-notice {
+  margin: 6px 0 0;
+  color: var(--color-secondary);
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .assistant-hint {

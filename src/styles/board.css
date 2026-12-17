@@ -52,7 +52,7 @@
   padding: 10px 16px;
   border: 0;
   border-radius: 8px;
-  color: var(--color-surface);
+  color: var(--color-white);
   background: var(--color-accent);
   font-size: 16px;
 }
@@ -96,7 +96,7 @@
 
 /* Only the toolbar trigger buttons — popover contents (.filter-option,
    .sort-option, .filter-apply) must keep their own styling. */
-.board-tools > .board-menu > button {
+.board-tools>.board-menu>button {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -258,7 +258,7 @@
 }
 
 .card-meta {
-  
+
   gap: 8px;
   margin-top: 10px;
   display: flex;
