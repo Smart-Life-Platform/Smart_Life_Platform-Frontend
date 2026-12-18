@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/budget.css';
 import '../styles/budget-api.css';
 import '../styles/budget-modals.css';
-import { accountParams } from '../components/budget/accounts';
 import { monthKey, monthLabel } from '../components/budget/budgetUtils';
 import {
   updateBudgetCategory, getBudgetOverview,
@@ -11,7 +10,6 @@ import {
   createShoppingItem, updateShoppingItem, setShoppingItemPurchased, deleteShoppingItem,
 } from '../api/budgetApi';
 import MonthSwitcher from '../components/budget/MonthSwitcher/MonthSwitcher';
-import AccountSelect from '../components/budget/AccountSelect/AccountSelect';
 import BudgetOverview from '../components/budget/BudgetOverview/BudgetOverview';
 import CategoryExpenses from '../components/budget/CategoryExpenses/CategoryExpenses';
 import ExpensesChart from '../components/budget/ExpensesChart/ExpensesChart';
@@ -31,12 +29,7 @@ const TABS = [
 
 export default function BudgetPage() {
   const [tab, setTab] = useState('overview');
-  const [transactionModalOpen, setTransactionModalOpen] = useState(
-    () => new URLSearchParams(window.location.search).get('newTransaction') === '1'
-  );
   const [date, setDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const [accountId, setAccountId] = useState('all'); // 'all' або id рахунку з API
-  const [accounts, setAccounts] = useState([]);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   const [categories, setCategories] = useState([]);
@@ -56,22 +49,25 @@ export default function BudgetPage() {
   const [monthReload, setMonthReload] = useState(0); // збільшуємо, щоб перезавантажити записи й підсумок
 
   const month = monthKey(date);
+  // Фільтр «All dates»: історія за весь час (без параметра month), підсумок усе одно рахується за вибраний місяць
   const allDates = filters.dates === 'all';
 
+  // Перше завантаження: категорії й підсумок місяця одним запитом (/overview/). Далі, коли категорії вже
+  // є, зміна місяця або оновлення після транзакції запитують лише підсумок. Покупки сюди не входять:
+  // вони завантажуються на своїй вкладці й не затримують Overview.
   useEffect(() => {
     let cancelled = false;
     const withCategories = !categoriesReady.current;
     if (withCategories) setBaseLoading(true);
     setMonthLoading(true);
     const request = withCategories
-      ? getBudgetOverview(month, accountId)
-      : getBudgetSummary(month, accountId).then((sum) => ({ summary: sum }));
+      ? getBudgetOverview(month)
+      : getBudgetSummary(month).then((sum) => ({ summary: sum }));
     request
-      .then(({ categories: cats, accounts: accs, summary: sum }) => {
+      .then(({ categories: cats, summary: sum }) => {
         if (cancelled) return;
         if (cats) {
           setCategories(cats);
-          setAccounts(accs || []);
           categoriesReady.current = true;
         }
         setSummary(sum);
@@ -83,15 +79,16 @@ export default function BudgetPage() {
         setBaseLoading(false);
       });
     return () => { cancelled = true; };
-  }, [month, monthReload, baseKey, accountId]);
+  }, [month, monthReload, baseKey]);
 
   useEffect(() => {
-    const key = `${allDates ? 'all' : month}:${accountId}:${monthReload}`;
+    // Для «All dates» місяць у ключі не потрібен: зміна місяця не перезавантажує всю історію
+    const key = `${allDates ? 'all' : month}:${monthReload}`;
     if (tab !== 'transactions' || recordsLoadedKey.current === key) return undefined;
     let cancelled = false;
     setRecordsLoading(true);
     setRecords([]);
-    getBudgetRecords({ ...(allDates ? {} : { month }), ...accountParams(accountId) })
+    getBudgetRecords(allDates ? {} : { month })
       .then((data) => {
         if (cancelled) return;
         setRecords(data);
@@ -100,7 +97,7 @@ export default function BudgetPage() {
       .catch((e) => !cancelled && setError(e.message))
       .finally(() => !cancelled && setRecordsLoading(false));
     return () => { cancelled = true; };
-  }, [tab, month, monthReload, allDates, accountId]);
+  }, [tab, month, monthReload, allDates]);
 
   useEffect(() => {
     if (tab !== 'shopping' || shoppingLoadedKey.current === baseKey) return undefined;
@@ -153,20 +150,9 @@ export default function BudgetPage() {
   );
 
   // ----- транзакції -----
-  const closeTransactionModal = () => {
-    setTransactionModalOpen(false);
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('newTransaction')) {
-      url.searchParams.delete('newTransaction');
-      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-    }
-  };
   const addRecord = async (record) => {
     const created = await run(() => createBudgetRecord(record));
-    if (created) {
-      setMonthReload((k) => k + 1);
-      closeTransactionModal();
-    }
+    if (created) setMonthReload((k) => k + 1);
     return Boolean(created); // форма використовує це, щоб не очищати поля при помилці
   };
   const removeRecord = async (id) => {
@@ -224,7 +210,6 @@ export default function BudgetPage() {
           <h1>Budget and Shopping</h1>
           <div className="budget-toolbar">
             <MonthSwitcher date={date} onChange={setDate} />
-            <AccountSelect accounts={accounts} value={accountId} onChange={setAccountId} />
           </div>
         </div>
         <nav className="budget-tabs" aria-label="Budget sections">
@@ -272,7 +257,7 @@ export default function BudgetPage() {
               <div className="budget-grid budget-grid--transactions">
                 <section className="b-card">
                   <h3 className="b-card__title">Add a transaction</h3>
-                  <TransactionForm categories={categories} accounts={accounts} accountId={accountId} onAdd={addRecord} />
+                  <TransactionForm categories={categories} onAdd={addRecord} />
                 </section>
                 <section className="b-card">
                   <div className="b-card__head">
@@ -310,21 +295,6 @@ export default function BudgetPage() {
           </>
         )}
       </div>
-
-      {transactionModalOpen && !baseLoading && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeTransactionModal()}>
-          <section className="task-modal overview-transaction-modal" role="dialog" aria-modal="true" aria-labelledby="overview-transaction-title">
-            <header className="modal-heading">
-              <div>
-                <p className="eyebrow">BUDGET</p>
-                <h2 id="overview-transaction-title">Add a transaction</h2>
-              </div>
-              <button type="button" className="close-button" aria-label="Close" onClick={closeTransactionModal}>×</button>
-            </header>
-            <TransactionForm categories={categories} accounts={accounts} accountId={accountId} onAdd={addRecord} />
-          </section>
-        </div>
-      )}
     </div>
   );
 }
