@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import OverviewPage from '../pages/OverviewPage';
 import { getEvents } from '../api/eventsApi';
+import { getAllBoardStatuses } from '../api/boardStatusesApi';
 import { getBudgetSummary } from '../api/budgetApi';
 import { useTaskContext } from '../context/TaskContext';
 
@@ -11,6 +12,7 @@ jest.mock('../context/AuthContext', () => ({
 jest.mock('../components/common/Avatar', () => ({ getDisplayName: () => 'Alex' }));
 jest.mock('../components/tasks/TaskForm', () => ({ boardName }) => <p>Board · {boardName}</p>);
 jest.mock('../api/subtasksApi', () => ({ createSubtask: jest.fn() }));
+jest.mock('../api/boardStatusesApi', () => ({ getAllBoardStatuses: jest.fn().mockResolvedValue([]) }));
 jest.mock('../context/TaskContext', () => ({ useTaskContext: jest.fn() }));
 jest.mock('../api/eventsApi', () => ({
   getEvents: jest.fn(),
@@ -77,6 +79,7 @@ beforeEach(() => {
     category_name: 'Work',
   }]);
   getBudgetSummary.mockResolvedValue({ income: 26500, expense: 10570, balance: 15930 });
+  getAllBoardStatuses.mockResolvedValue([]);
 });
 
 function renderOverview() {
@@ -95,7 +98,7 @@ test('overview renders API-backed task, event and budget values', async () => {
   expect(screen.getByText(/of 2 completed/)).toBeInTheDocument();
   expect(screen.getByText(/of 2 tasks completed/)).toBeInTheDocument();
   expect(screen.getByText('Prepare report')).toBeInTheDocument();
-  expect(screen.getByText('Project sync')).toBeInTheDocument();
+  expect(await screen.findByText('Project sync')).toBeInTheDocument();
   expect(await screen.findByText(/15[\s\u00a0]?930/)).toBeInTheDocument();
   expect(screen.getByText(/26[\s\u00a0]?500/)).toBeInTheDocument();
 

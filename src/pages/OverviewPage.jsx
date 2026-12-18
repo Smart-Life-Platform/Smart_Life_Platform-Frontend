@@ -335,7 +335,7 @@ export default function OverviewPage() {
       ? effectiveStatuses
         .filter((status) => String(status.board_id ?? status.board?.id ?? status.board) === String(taskBoardId))
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-      : [];
+      : [...effectiveStatuses].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     const currentStatusId = task.status_id ?? task.status?.id ?? task.status;
     const completed = taskIsCompleted(task, boardStatuses)
       || (boardStatuses.length > 1 && String(boardStatuses[boardStatuses.length - 1]?.id) === String(currentStatusId));
