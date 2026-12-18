@@ -1088,6 +1088,17 @@ body { overflow-x: hidden; }
   overflow: hidden;
 }
 
+@media (max-width: 600px) {
+  .notification-panel {
+    position: fixed;
+    top: 64px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+}
+
 .notification-panel-head {
   display: flex;
   align-items: center;

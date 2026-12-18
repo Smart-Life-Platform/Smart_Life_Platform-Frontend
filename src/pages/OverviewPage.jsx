@@ -14,6 +14,7 @@ import ConfirmModal from '../components/common/ConfirmModal';
 import { getDisplayName } from '../components/common/Avatar';
 import TaskForm from '../components/tasks/TaskForm';
 import { createSubtask } from '../api/subtasksApi';
+import { getAllBoardStatuses } from '../api/boardStatusesApi';
 import { useAuth } from '../context/AuthContext';
 import { useTaskContext } from '../context/TaskContext';
 import { monthKey } from '../components/budget/budgetUtils';
@@ -78,6 +79,8 @@ export default function OverviewPage() {
   } = useTaskContext();
 
   const [taskTab, setTaskTab] = useState('today');
+  const [optimisticDone, setOptimisticDone] = useState({});
+  const [allStatuses, setAllStatuses] = useState([]);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [events, setEvents] = useState([]);
@@ -163,11 +166,24 @@ export default function OverviewPage() {
     }
   }, [activeBoard?.id, calendarTasks.length, tasksLoading, loadCalendarTasks, todayKey]);
 
+  useEffect(() => {
+    let active = true;
+    getAllBoardStatuses()
+      .then((list) => {
+        if (active && Array.isArray(list)) setAllStatuses(list);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const effectiveStatuses = allStatuses.length ? allStatuses : statuses;
+
   const isTaskDone = (task) => {
-    if (taskIsCompleted(task, statuses)) return true;
+    if (Object.prototype.hasOwnProperty.call(optimisticDone, task.id)) return optimisticDone[task.id];
+    if (taskIsCompleted(task, effectiveStatuses)) return true;
     const taskBoardId = task.board_id ?? task.board?.id ?? task.board;
     if (!taskBoardId) return false;
-    const boardStatuses = statuses
+    const boardStatuses = effectiveStatuses
       .filter((status) => String(status.board_id ?? status.board?.id ?? status.board) === String(taskBoardId))
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     if (boardStatuses.length < 2) return false;
@@ -175,10 +191,10 @@ export default function OverviewPage() {
     return String(boardStatuses[boardStatuses.length - 1]?.id) === String(currentStatusId);
   };
 
-  const todayTasks = useMemo(() => {
-    const overdueIds = new Set(overdueTasks.map((task) => String(task.id)));
-    return tasks.filter((task) => task.due_date === todayKey || (overdueIds.has(String(task.id)) && !isTaskDone(task)));
-  }, [tasks, todayKey, overdueTasks, statuses]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayTasks = useMemo(
+    () => tasks.filter((task) => task.due_date === todayKey),
+    [tasks, todayKey]
+  );
   
   const weekStart = dateKey(startOfWeek(new Date()));
   const weekEndDate = new Date(`${weekStart}T00:00:00`);
@@ -191,9 +207,11 @@ export default function OverviewPage() {
       return tasks.filter((task) => overdueIds.has(String(task.id)) && !isTaskDone(task));
     }
     if (taskTab === 'upcoming') {
-      return tasks.filter((task) => 
-        task.due_date && task.due_date > todayKey && task.due_date <= weekEnd
-      )
+      const twoMonthsAhead = new Date(`${todayKey}T00:00:00`);
+      twoMonthsAhead.setMonth(twoMonthsAhead.getMonth() + 2);
+      const twoMonthsKey = dateKey(twoMonthsAhead);
+      return tasks
+        .filter((task) => task.due_date && task.due_date > todayKey && task.due_date <= twoMonthsKey)
         .sort((first, second) => first.due_date.localeCompare(second.due_date));
     }
     return todayTasks;
@@ -314,7 +332,7 @@ export default function OverviewPage() {
   async function toggleTask(task) {
     const taskBoardId = task.board_id ?? task.board?.id ?? task.board;
     const boardStatuses = taskBoardId
-      ? statuses
+      ? effectiveStatuses
         .filter((status) => String(status.board_id ?? status.board?.id ?? status.board) === String(taskBoardId))
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       : [];
@@ -323,12 +341,18 @@ export default function OverviewPage() {
       || (boardStatuses.length > 1 && String(boardStatuses[boardStatuses.length - 1]?.id) === String(currentStatusId));
 
     setPageError('');
+    setOptimisticDone((prev) => ({ ...prev, [task.id]: !completed }));
     try {
       if (boardStatuses.length > 0) {
         const targetStatus = completed
           ? boardStatuses.find((status) => !statusIsCompleted(status) && String(status.id) !== String(currentStatusId)) || boardStatuses[0]
           : boardStatuses.find((status) => statusIsCompleted(status)) || boardStatuses[boardStatuses.length - 1];
         if (!targetStatus || String(targetStatus.id) === String(currentStatusId)) {
+          setOptimisticDone((prev) => {
+            const next = { ...prev };
+            delete next[task.id];
+            return next;
+          });
           setPageError(completed
             ? 'Add a non-completed status to this board to reopen tasks.'
             : 'Add a completed status to this board to complete tasks.');
@@ -339,6 +363,11 @@ export default function OverviewPage() {
         await setTaskStatus(task.id, undefined, undefined, !completed);
       }
     } catch (requestError) {
+      setOptimisticDone((prev) => {
+        const next = { ...prev };
+        delete next[task.id];
+        return next;
+      });
       setPageError(requestError.message || 'Unable to update task status.');
     }
   }
