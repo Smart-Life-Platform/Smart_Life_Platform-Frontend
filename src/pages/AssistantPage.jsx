@@ -32,7 +32,6 @@ const SUGGESTIONS = [
 const TABS = [
   { id: 'assistant', label: 'Assistant', Icon: AssistantGlyph },
   { id: 'history', label: 'Conversation history', Icon: UilCommentAlt },
-  { id: 'brief', label: 'Daily brief', Icon: UilCalendarAlt },
 ];
 
 const toMessage = (message) => ({
@@ -533,11 +532,10 @@ export default function AssistantPage() {
         <div className="assistant-main">
           {tab === 'assistant' && chatCard}
           {tab === 'history' && historyCard}
-          {tab === 'brief' && <AssistantBrief brief={brief} onPlan={planDay} disabled={sending || busy} />}
         </div>
         <aside className="assistant-rail">
           <AssistantInsights insights={insights} updatedAt={updatedAt} />
-          {tab !== 'brief' && <AssistantBrief brief={brief} onPlan={planDay} disabled={sending || busy} />}
+          <AssistantBrief brief={brief} onPlan={planDay} disabled={sending || busy} />
         </aside>
       </div>
 
