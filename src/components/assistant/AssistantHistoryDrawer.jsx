@@ -59,12 +59,17 @@ export default function AssistantHistoryDrawer({
         <label className="assistant-drawer-search">
           <UilSearch size="14" />
           <input
-            type="search"
+            type="text"
             value={query}
-            placeholder="Search conversations…"
+            placeholder="Search conversations..."
             aria-label="Search conversations"
             onChange={(event) => setQuery(event.target.value)}
           />
+          {query && (
+            <button type="button" className="assistant-search-clear" aria-label="Clear search" onClick={() => setQuery('')}>
+              <UilTimes size="12" />
+            </button>
+          )}
         </label>
 
         <ul className="assistant-drawer-list">
@@ -97,7 +102,7 @@ export default function AssistantHistoryDrawer({
                   </button>
                   {menuId === conversation.id && (
                     <div className="assistant-menu-list" role="menu">
-                      {[['rename', 'Rename chat'], ['clear', 'Clear chat'], ['delete', 'Delete chat']].map(([type, label]) => (
+                      {[['rename', 'Rename chat'], ['delete', 'Delete chat']].map(([type, label]) => (
                         <button
                           key={type}
                           type="button"
@@ -116,8 +121,18 @@ export default function AssistantHistoryDrawer({
           })}
         </ul>
         {loading && <p className="assistant-hint">Loading…</p>}
-        {!loading && conversations.length === 0 && <p className="assistant-hint">No conversations yet.</p>}
-        {!loading && conversations.length > 0 && visible.length === 0 && <p className="assistant-hint">No conversations found.</p>}
+        {!loading && conversations.length === 0 && (
+          <div className="assistant-drawer-empty">
+            <strong>No conversations yet</strong>
+            <p>Your saved chats will appear here when you start a conversation.</p>
+          </div>
+        )}
+        {!loading && conversations.length > 0 && visible.length === 0 && (
+          <div className="assistant-drawer-empty">
+            <strong>No matching conversations</strong>
+            <p>Try a different title or clear your search.</p>
+          </div>
+        )}
 
         <footer className="assistant-drawer-foot">Conversations stay here when you start a new chat.</footer>
       </aside>

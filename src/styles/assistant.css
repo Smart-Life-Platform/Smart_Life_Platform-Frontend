@@ -342,12 +342,18 @@
 
 .assistant-message.assistant .assistant-bubble {
   color: var(--color-text-primary);
-  background: var(--color-surface-muted);
+  background: var(--assistant-bot-bubble, var(--color-surface-muted));
 }
 
 .assistant-message.user .assistant-bubble {
   color: var(--color-text-primary);
-  background: var(--color-purple);
+  background: var(--assistant-user-bubble, var(--color-purple));
+}
+
+/* Темна тема: кольори бульбашок із макетів (решту бере з глобальної палітри avenor.css). */
+:root[data-theme='dark'] .assistant-page {
+  --assistant-user-bubble: #342f50;
+  --assistant-bot-bubble: var(--color-canvas);
 }
 
 .assistant-text {
@@ -1003,7 +1009,7 @@
 }
 
 .assistant-drawer-list {
-  flex: 1;
+  flex: 0 1 auto;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -1061,6 +1067,7 @@
 }
 
 .assistant-drawer-foot {
+  margin-top: auto;
   padding-top: 10px;
   color: var(--color-secondary);
   font-size: 8.5px;
@@ -1068,4 +1075,43 @@
 
 .assistant-drawer .assistant-hint {
   padding: 8px 4px;
+}
+
+.assistant-search-clear {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--color-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.assistant-search-clear:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+}
+
+.assistant-drawer-empty {
+  margin-top: 36px;
+  padding: 0 4px;
+}
+
+.assistant-drawer-empty strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.assistant-drawer-empty p {
+  margin: 8px 0 0;
+  color: var(--color-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.assistant-row-menu .assistant-menu-list {
+  min-width: 130px;
 }
