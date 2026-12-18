@@ -31,6 +31,9 @@ const TABS = [
 
 export default function BudgetPage() {
   const [tab, setTab] = useState('overview');
+  const [transactionModalOpen, setTransactionModalOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('newTransaction') === '1'
+  );
   const [date, setDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [accountId, setAccountId] = useState('all'); // 'all' або id рахунку з API
   const [accounts, setAccounts] = useState([]);
@@ -150,9 +153,20 @@ export default function BudgetPage() {
   );
 
   // ----- транзакції -----
+  const closeTransactionModal = () => {
+    setTransactionModalOpen(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('newTransaction')) {
+      url.searchParams.delete('newTransaction');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  };
   const addRecord = async (record) => {
     const created = await run(() => createBudgetRecord(record));
-    if (created) setMonthReload((k) => k + 1);
+    if (created) {
+      setMonthReload((k) => k + 1);
+      closeTransactionModal();
+    }
     return Boolean(created); // форма використовує це, щоб не очищати поля при помилці
   };
   const removeRecord = async (id) => {
@@ -296,6 +310,21 @@ export default function BudgetPage() {
           </>
         )}
       </div>
+
+      {transactionModalOpen && !baseLoading && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeTransactionModal()}>
+          <section className="task-modal overview-transaction-modal" role="dialog" aria-modal="true" aria-labelledby="overview-transaction-title">
+            <header className="modal-heading">
+              <div>
+                <p className="eyebrow">BUDGET</p>
+                <h2 id="overview-transaction-title">Add a transaction</h2>
+              </div>
+              <button type="button" className="close-button" aria-label="Close" onClick={closeTransactionModal}>×</button>
+            </header>
+            <TransactionForm categories={categories} accounts={accounts} accountId={accountId} onAdd={addRecord} />
+          </section>
+        </div>
+      )}
     </div>
   );
 }

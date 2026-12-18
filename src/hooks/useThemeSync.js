@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { fetchProfile } from '../api/settingsApi';
-import { applyTheme } from '../utils/theme';
+import { applyTheme, hasLocalThemePreference } from '../utils/theme';
 
 // Loads the saved theme of the signed-in user and applies it.
 export default function useThemeSync() {
@@ -9,11 +9,12 @@ export default function useThemeSync() {
   const userId = user?.id;
 
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!userId || hasLocalThemePreference()) return undefined;
     let active = true;
     fetchProfile(userId)
       .then((profile) => {
-        if (active) applyTheme(profile.theme);
+        const savedTheme = typeof profile.theme === 'string' ? profile.theme.toLowerCase() : '';
+        if (active && (savedTheme === 'light' || savedTheme === 'dark')) applyTheme(savedTheme);
       })
       .catch(() => {});
     return () => {

@@ -79,6 +79,7 @@ export default function AssistantPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [error, setError] = useState('');
+  const [retryableError, setRetryableError] = useState(false);
 
   const threadRef = useRef(null);
   const inputRef = useRef(null);
@@ -185,6 +186,7 @@ export default function AssistantPage() {
     setActiveId(null);
     setMessages([]);
     setError('');
+    setRetryableError(false);
     setInput('');
     inputRef.current?.focus();
   }
@@ -214,6 +216,7 @@ export default function AssistantPage() {
     sendingRef.current = true;
 
     setError('');
+    setRetryableError(false);
     setInput('');
     setTab('assistant');
     if (inputRef.current) inputRef.current.style.height = 'auto';
@@ -229,7 +232,10 @@ export default function AssistantPage() {
         {
           id: `reply-${Date.now()}`,
           role: 'assistant',
-          content: result?.response || '',
+          content: result?.content ?? result?.response ?? '',
+          notice: result?.fallback_used
+            ? `The assistant used its backup model${result.model ? ` (${result.model})` : ''}.`
+            : undefined,
           action: result?.action || null,
           createdAt: new Date().toISOString(),
         },
@@ -244,7 +250,8 @@ export default function AssistantPage() {
       // Put the question back so it can be sent again once the problem is fixed.
       setMessages((current) => current.filter((message) => message.id !== localId));
       setInput(content);
-      setError(sendError.message);
+      setError(sendError.message || 'The assistant could not respond.');
+      setRetryableError(Boolean(sendError.retryable));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -346,6 +353,7 @@ export default function AssistantPage() {
                 <span className="assistant-meta">{time ? `${author} · ${time}` : author}</span>
                 <div className="assistant-bubble">
                   <div className="assistant-text">{message.content}</div>
+                  {message.notice && <p className="assistant-notice">{message.notice}</p>}
                   {message.action && !['chat', 'error'].includes(message.action) && (
                     <span className="assistant-action">{message.action.replace(/_/g, ' ')}</span>
                   )}
@@ -366,7 +374,16 @@ export default function AssistantPage() {
         )}
       </div>
 
-      {error && <p className="assistant-error" role="alert">{error}</p>}
+      {error && (
+        <div className="assistant-error" role="alert">
+          <span>{error}</span>
+          {retryableError && (
+            <button type="button" className="assistant-retry" onClick={() => handleSend()} disabled={sending || busy}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
 
       <form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); handleSend(); }}>
         <div className="assistant-composer-row">
