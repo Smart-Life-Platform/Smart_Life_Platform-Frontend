@@ -24,6 +24,7 @@ import useThemeSync from '../hooks/useThemeSync';
 import WorkspaceHeader from '../components/layout/WorkspaceHeader';
 import NotificationsPage from '../pages/NotificationsPage';
 import { NotificationsProvider } from '../context/NotificationsContext';
+import OverviewPage from '../pages/OverviewPage';
 
 /** The planner page now only hosts the calendar view; the board lives in /kanban. */
 function PlannerRoute() {
@@ -36,6 +37,7 @@ function SiteLayout() {
   const { user, isAuthenticated, loading } = useAuth();
   useThemeSync();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
   const isAuthPage = ['/login', '/register', '/auth/callback', '/google-calendar/callback'].includes(location.pathname.replace(/\/+$/, ''));
 
   // Login, registration and the OAuth callback are standalone screens: no sidebar, no
@@ -51,11 +53,17 @@ function SiteLayout() {
   return (
     <TaskProvider key={user?.id || 'anonymous'}>
       <NotificationsProvider>
-        <Header collapsed={sidebarCollapsed} />
+        <Header
+          collapsed={sidebarCollapsed}
+          mobileOpen={sidebarMobileOpen}
+          onCloseMobile={() => setSidebarMobileOpen(false)}
+        />
         <main className={`site-content${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
           <WorkspaceHeader
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
+            mobileSidebarOpen={sidebarMobileOpen}
+            onToggleMobileSidebar={() => setSidebarMobileOpen((current) => !current)}
           />
           <Outlet />
           <ConnectCalendarPrompt />
@@ -78,8 +86,8 @@ export default function AppRoutes() {
         {/* Protected routes */}
         <Route element={<ProtectedRoute />}>
           <Route>
-            <Route path="/" element={<Navigate to="/kanban" replace />} />
-            <Route path="/overview" element={<NotFoundPage />} />
+            <Route path="/" element={<Navigate to="/overview" replace />} />
+            <Route path="/overview" element={<OverviewPage />} />
             <Route path="/planner" element={<PlannerRoute />} />
             <Route path="/kanban" element={<KanbanPage />} />
             <Route path="/budget" element={<BudgetPage />} />

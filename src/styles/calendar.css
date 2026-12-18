@@ -999,5 +999,113 @@
   background: #fff3cd;
   color: #7a5b00;
   font-size: 14px;
-  font-weight: 500;
+}
+
+/* Dark mode for calendar events */
+:root[data-theme='dark'] .calendar-event {
+  background: #21222d;
+  border-color: #3d3d4c;
+}
+
+:root[data-theme='dark'] .calendar-layout .calendar-task {
+  color: var(--color-text-primary);
+  border-color: #3d3d4c;
+  border-left-color: var(--category-color, var(--color-accent));
+  background: #21222d;
+}
+
+:root[data-theme='dark'] .calendar-layout .calendar-task.status-2,
+:root[data-theme='dark'] .calendar-layout .calendar-task.overdue {
+  border-color: #5a52b8;
+  border-left-color: var(--category-color, var(--color-accent));
+  background: #29264a;
+}
+
+:root[data-theme='dark'] .calendar-layout .calendar-task.is-completed {
+  color: #a7aeb8;
+  border-color: #3d3d4c;
+  border-left-color: var(--category-color, var(--color-accent));
+  background: #262b30;
+}
+
+:root[data-theme='dark'] .calendar-layout .month-day .calendar-task {
+  background: #1c1d26;
+}
+
+:root[data-theme='dark'] .calendar-event.overdue {
+  background: #29264a;
+  border-color: #5a52b8;
+}
+
+:root[data-theme='dark'] .month-day .calendar-event {
+  background: #1c1d26;
+}
+
+:root[data-theme='dark'] .calendar-drag-preview {
+  background: #21222d;
+  color: #f0f0f5;
+  border-color: #3d3a6e;
+}
+
+:root[data-theme='dark'] .holiday-badge {
+  background: #3a3a28;
+  color: #d4a63f;
+}
+
+:root[data-theme='dark'] .holiday-banner {
+  background: #3a3a28;
+  color: #d4a63f;
+}
+
+/* Responsive styles for calendar */
+@media (max-width: 768px) {
+  .calendar-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .calendar-view-switcher {
+    justify-content: center;
+  }
+
+  .day-column {
+    min-width: 60px;
+  }
+
+  .calendar-task,
+  .calendar-event {
+    font-size: 11px;
+  }
+
+  .calendar-task-title,
+  .calendar-event-title {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 480px) {
+  .calendar-header {
+    padding: 12px;
+  }
+
+  .day-column {
+    min-width: 50px;
+  }
+
+  .calendar-task,
+  .calendar-event {
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+
+  .calendar-task-title,
+  .calendar-event-title {
+    font-size: 10px;
+  }
+
+  .calendar-task-footer,
+  .calendar-event-footer {
+    display: none;
+  }
 }

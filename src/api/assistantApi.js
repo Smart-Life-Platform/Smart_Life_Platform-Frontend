@@ -21,6 +21,31 @@ export const sendMessage = async ({ message, conversationId }) => {
     message,
     ...(conversationId ? { conversation_id: conversationId } : {}),
   };
-  const response = await apiClient.post(`${BASE}/chat/`, payload, { timeout: CHAT_TIMEOUT_MS });
-  return response.data;
+  try {
+    const response = await apiClient.post(`${BASE}/chat/`, payload, { timeout: CHAT_TIMEOUT_MS });
+    const body = response.data;
+    if (body && body.success === false) {
+      const err = new Error(body.error?.message || 'The assistant could not respond.');
+      err.code = body.error?.code;
+      err.retryable = Boolean(body.error?.retryable);
+      throw err;
+    }
+    const data = body?.data ?? body ?? {};
+    return {
+      ...data,
+      content: data.content ?? data.response ?? '',
+      model: data.model ?? null,
+      fallback_used: Boolean(data.fallback_used),
+      retry_count: data.retry_count ?? 0,
+    };
+  } catch (error) {
+    const errBody = error?.response?.data;
+    if (errBody?.error) {
+      const err = new Error(errBody.error.message || error.message || 'The assistant could not respond.');
+      err.code = errBody.error.code;
+      err.retryable = Boolean(errBody.error.retryable);
+      throw err;
+    }
+    throw error;
+  }
 };

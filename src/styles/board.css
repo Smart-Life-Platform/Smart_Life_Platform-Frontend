@@ -52,7 +52,7 @@
   padding: 10px 16px;
   border: 0;
   border-radius: 8px;
-  color: var(--color-surface);
+  color: var(--color-white);
   background: var(--color-accent);
   font-size: 16px;
 }
@@ -96,7 +96,7 @@
 
 /* Only the toolbar trigger buttons — popover contents (.filter-option,
    .sort-option, .filter-apply) must keep their own styling. */
-.board-tools > .board-menu > button {
+.board-tools>.board-menu>button {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -142,7 +142,11 @@
   min-height: 410px;
   padding: 9px 6px 7px;
   border-radius: 8px;
-  background: var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+:root[data-theme='dark'] .board-column {
+  background: #21222d;
 }
 
 .column-heading {
@@ -213,6 +217,11 @@
   box-shadow: 0 1px 1px var(--color-shadow);
 }
 
+:root[data-theme='dark'] .board-card {
+  background: #21222d;
+  border-color: #3d3d4c;
+}
+
 .card-topline {
   display: flex;
   justify-content: space-between;
@@ -249,7 +258,7 @@
 }
 
 .card-meta {
-  
+
   gap: 8px;
   margin-top: 10px;
   display: flex;
@@ -300,8 +309,53 @@
 
 @media (max-width: 1000px) {
   .board-columns {
-    grid-template-columns: repeat(5, minmax(145px, 1fr));
-    overflow-x: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .board-column {
+    min-height: 350px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .board-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .board-heading-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .board-tools {
+    margin-left: 0;
+  }
+
+  .board-tabs {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 40px;
+    gap: 12px;
+  }
+
+  .board-columns {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 8px;
+  }
+
+  .board-column {
+    min-height: 0;
+  }
+
+  .board-card {
+    padding: 12px;
   }
 }
 
@@ -314,6 +368,11 @@
   border-radius: 11px;
   background: var(--color-surface);
   box-shadow: 0 1px 2px var(--color-shadow);
+}
+
+:root[data-theme='dark'] .board-card {
+  background: #21222d;
+  border-color: #3d3d4c;
 }
 
 .card-topline {
