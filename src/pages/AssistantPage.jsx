@@ -7,12 +7,15 @@ import {
 import { useTaskContext } from '../context/TaskContext';
 import AssistantGlyph from '../components/common/AssistantGlyph';
 import AssistantBrief from '../components/assistant/AssistantBrief';
+import AssistantDialog from '../components/assistant/AssistantDialog';
 import AssistantInsights from '../components/assistant/AssistantInsights';
 import useAssistantBrief from '../hooks/useAssistantBrief';
 import {
+  clearConversation,
   deleteConversation,
   getConversation,
   getConversations,
+  renameConversation,
   sendMessage,
 } from '../api/assistantApi';
 import '../styles/assistant.css';
@@ -79,7 +82,10 @@ export default function AssistantPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [error, setError] = useState('');
-  const [retryableError, setRetryableError] = useState(false);
+  const [dialog, setDialog] = useState(null);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogError, setDialogError] = useState('');
+  const [renameValue, setRenameValue] = useState('');
 
   const threadRef = useRef(null);
   const inputRef = useRef(null);
@@ -186,27 +192,59 @@ export default function AssistantPage() {
     setActiveId(null);
     setMessages([]);
     setError('');
-    setRetryableError(false);
     setInput('');
     inputRef.current?.focus();
   }
 
-  async function removeConversation(id) {
-    if (sendingRef.current) return;
-    if (!window.confirm('Delete this conversation with the assistant?')) return;
-    const requestId = threadRequestId.current;
+  function openDialog(type, id = activeId) {
+    if (sendingRef.current || !id) return;
     setMenuOpen(false);
+    setDialogError('');
+    setDialogBusy(false);
+    if (type === 'rename') {
+      setRenameValue(conversations.find((conversation) => conversation.id === id)?.title || '');
+    }
+    setDialog({ type, id });
+  }
+
+  const closeDialog = useCallback(() => setDialog(null), []);
+
+  async function submitDialog() {
+    if (!dialog || sendingRef.current) return;
+    const { type, id } = dialog;
+    const requestId = threadRequestId.current;
+    setDialogBusy(true);
+    setDialogError('');
     try {
-      await deleteConversation(id);
-      setConversations((current) => current.filter((conversation) => conversation.id !== id));
-      if (activeId === id && requestId === threadRequestId.current) {
-        threadRequestId.current += 1;
-        setLoadingThread(false);
-        setActiveId(null);
-        setMessages([]);
+      if (type === 'rename') {
+        const title = renameValue.trim();
+        await renameConversation(id, title);
+        setConversations((current) => current.map((conversation) => (
+          conversation.id === id ? { ...conversation, title } : conversation
+        )));
+      } else if (type === 'clear') {
+        await clearConversation(id);
+        if (activeId === id) {
+          threadRequestId.current += 1;
+          setLoadingThread(false);
+          setMessages([]);
+          setError('');
+        }
+      } else {
+        await deleteConversation(id);
+        setConversations((current) => current.filter((conversation) => conversation.id !== id));
+        if (activeId === id && requestId === threadRequestId.current) {
+          threadRequestId.current += 1;
+          setLoadingThread(false);
+          setActiveId(null);
+          setMessages([]);
+        }
       }
-    } catch (deleteError) {
-      if (requestId === threadRequestId.current) setError(deleteError.message);
+      setDialog(null);
+    } catch (dialogFailure) {
+      setDialogError(dialogFailure.message || 'Something went wrong. Please try again.');
+    } finally {
+      setDialogBusy(false);
     }
   }
 
@@ -216,7 +254,6 @@ export default function AssistantPage() {
     sendingRef.current = true;
 
     setError('');
-    setRetryableError(false);
     setInput('');
     setTab('assistant');
     if (inputRef.current) inputRef.current.style.height = 'auto';
@@ -232,10 +269,7 @@ export default function AssistantPage() {
         {
           id: `reply-${Date.now()}`,
           role: 'assistant',
-          content: result?.content ?? result?.response ?? '',
-          notice: result?.fallback_used
-            ? `The assistant used its backup model${result.model ? ` (${result.model})` : ''}.`
-            : undefined,
+          content: result?.response || '',
           action: result?.action || null,
           createdAt: new Date().toISOString(),
         },
@@ -250,8 +284,7 @@ export default function AssistantPage() {
       // Put the question back so it can be sent again once the problem is fixed.
       setMessages((current) => current.filter((message) => message.id !== localId));
       setInput(content);
-      setError(sendError.message || 'The assistant could not respond.');
-      setRetryableError(Boolean(sendError.retryable));
+      setError(sendError.message);
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -305,17 +338,14 @@ export default function AssistantPage() {
           </button>
           {menuOpen && (
             <div className="assistant-menu-list" role="menu">
-              <button type="button" role="menuitem" onClick={startNewChat} disabled={sending}>
-                <UilPlus size="14" /> New chat
+              <button type="button" role="menuitem" onClick={() => openDialog('rename')} disabled={sending || !activeId}>
+                Rename chat
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="danger"
-                onClick={() => removeConversation(activeId)}
-                disabled={sending || !activeId}
-              >
-                <UilTrashAlt size="14" /> Delete conversation
+              <button type="button" role="menuitem" onClick={() => openDialog('clear')} disabled={sending || !activeId}>
+                Clear chat
+              </button>
+              <button type="button" role="menuitem" className="danger" onClick={() => openDialog('delete')} disabled={sending || !activeId}>
+                Delete chat
               </button>
             </div>
           )}
@@ -353,7 +383,6 @@ export default function AssistantPage() {
                 <span className="assistant-meta">{time ? `${author} · ${time}` : author}</span>
                 <div className="assistant-bubble">
                   <div className="assistant-text">{message.content}</div>
-                  {message.notice && <p className="assistant-notice">{message.notice}</p>}
                   {message.action && !['chat', 'error'].includes(message.action) && (
                     <span className="assistant-action">{message.action.replace(/_/g, ' ')}</span>
                   )}
@@ -374,16 +403,7 @@ export default function AssistantPage() {
         )}
       </div>
 
-      {error && (
-        <div className="assistant-error" role="alert">
-          <span>{error}</span>
-          {retryableError && (
-            <button type="button" className="assistant-retry" onClick={() => handleSend()} disabled={sending || busy}>
-              Retry
-            </button>
-          )}
-        </div>
-      )}
+      {error && <p className="assistant-error" role="alert">{error}</p>}
 
       <form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); handleSend(); }}>
         <div className="assistant-composer-row">
@@ -439,7 +459,7 @@ export default function AssistantPage() {
                 type="button"
                 className="assistant-conversation-delete"
                 disabled={sending}
-                onClick={() => removeConversation(conversation.id)}
+                onClick={() => openDialog('delete', conversation.id)}
                 aria-label={`Delete ${conversation.title || 'conversation'}`}
               >
                 <UilTrashAlt size="14" />
@@ -499,6 +519,53 @@ export default function AssistantPage() {
           {tab !== 'brief' && <AssistantBrief brief={brief} onPlan={planDay} disabled={sending || busy} />}
         </aside>
       </div>
+
+      {dialog?.type === 'rename' && (
+        <AssistantDialog
+          title="Rename chat"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Save"
+          confirmDisabled={!renameValue.trim()}
+          busy={dialogBusy}
+          error={dialogError}
+        >
+          <p>Choose a clear title so you can find this conversation later.</p>
+          <input
+            type="text"
+            aria-label="Chat title"
+            value={renameValue}
+            maxLength={80}
+            onChange={(event) => setRenameValue(event.target.value)}
+          />
+        </AssistantDialog>
+      )}
+      {dialog?.type === 'clear' && (
+        <AssistantDialog
+          title="Clear chat?"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Clear"
+          busy={dialogBusy}
+          error={dialogError}
+        >
+          <p>Are you sure you want to clear this conversation?</p>
+          <p>All messages will be removed. This cannot be undone.</p>
+        </AssistantDialog>
+      )}
+      {dialog?.type === 'delete' && (
+        <AssistantDialog
+          title="Delete chat?"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Delete"
+          busy={dialogBusy}
+          error={dialogError}
+        >
+          <p>Are you sure you want to delete this conversation?</p>
+          <p>The conversation and its messages will be permanently removed from History. This cannot be undone.</p>
+        </AssistantDialog>
+      )}
     </div>
   );
 }

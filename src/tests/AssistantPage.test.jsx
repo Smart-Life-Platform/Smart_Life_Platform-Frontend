@@ -9,6 +9,7 @@ jest.mock('../context/TaskContext', () => ({
 jest.mock('../api/assistantApi', () => ({
   getConversations: jest.fn(), getConversation: jest.fn(),
   sendMessage: jest.fn(), deleteConversation: jest.fn(),
+  renameConversation: jest.fn(), clearConversation: jest.fn(),
 }));
 
 function renderPage() {
@@ -87,24 +88,20 @@ test('a failed send restores the question and permits another attempt', async ()
 
 test('deleting an old chat does not clear the chat selected while deletion was pending', async () => {
   let finishDelete;
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
   deleteConversation.mockImplementation(() => new Promise(resolve => { finishDelete = resolve; }));
   getConversation.mockResolvedValueOnce({ messages: [] })
     .mockResolvedValueOnce({ messages: [{ id: 2, content: 'Keep this reply' }] });
-  try {
-    renderPage();
-    await waitFor(() => expect(screen.getByLabelText('Message the assistant')).toBeEnabled());
-    openHistory();
-    fireEvent.click(screen.getByLabelText('Delete Chat A'));
-    fireEvent.click(screen.getByTitle('Chat B'));
-    await screen.findByText('Keep this reply');
-    await act(async () => { finishDelete(); });
-    expect(screen.getByText('Keep this reply')).toBeInTheDocument();
-    openHistory();
-    expect(screen.queryByTitle('Chat A')).not.toBeInTheDocument();
-  } finally {
-    confirm.mockRestore();
-  }
+  renderPage();
+  await waitFor(() => expect(screen.getByLabelText('Message the assistant')).toBeEnabled());
+  openHistory();
+  fireEvent.click(screen.getByLabelText('Delete Chat A'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' })); // підтвердження у модальному вікні
+  fireEvent.click(screen.getByTitle('Chat B'));
+  await screen.findByText('Keep this reply');
+  await act(async () => { finishDelete(); });
+  expect(screen.getByText('Keep this reply')).toBeInTheDocument();
+  openHistory();
+  expect(screen.queryByTitle('Chat A')).not.toBeInTheDocument();
 });
 
 test('the chat header uses the assistant mark from the sidebar, not a robot icon', () => {

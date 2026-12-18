@@ -1,13 +1,15 @@
 import { apiClient } from '../api/apiClient';
 import {
+  clearConversation,
   deleteConversation,
   getConversation,
   getConversations,
+  renameConversation,
   sendMessage,
 } from '../api/assistantApi';
 
 jest.mock('../api/apiClient', () => ({
-  apiClient: { get: jest.fn(), post: jest.fn(), delete: jest.fn() },
+  apiClient: { get: jest.fn(), post: jest.fn(), delete: jest.fn(), patch: jest.fn() },
 }));
 
 beforeEach(() => jest.clearAllMocks());
@@ -48,4 +50,17 @@ test('loads a conversation with its messages and deletes it', async () => {
   apiClient.delete.mockResolvedValue({});
   await deleteConversation('c1');
   expect(apiClient.delete).toHaveBeenCalledWith('/assistant/conversations/c1/');
+});
+
+test('renames a conversation with PATCH and returns the saved title', async () => {
+  apiClient.patch.mockResolvedValue({ data: { id: 'c1', title: 'Plan' } });
+  await expect(renameConversation('c1', 'Plan')).resolves.toEqual({ id: 'c1', title: 'Plan' });
+  expect(apiClient.patch).toHaveBeenCalledWith('/assistant/conversations/c1/rename/', { title: 'Plan' });
+});
+
+test('clears a conversation without deleting it', async () => {
+  apiClient.post.mockResolvedValue({});
+  await clearConversation('c1');
+  expect(apiClient.post).toHaveBeenCalledWith('/assistant/conversations/c1/clear/');
+  expect(apiClient.delete).not.toHaveBeenCalled();
 });

@@ -540,33 +540,10 @@
 }
 
 .assistant-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   margin: 0;
   padding: 8px 18px;
   color: var(--color-status-error-muted);
   font-size: 11px;
-}
-
-.assistant-retry {
-  flex: 0 0 auto;
-  padding: 4px 10px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.assistant-notice {
-  margin: 6px 0 0;
-  color: var(--color-secondary);
-  font-size: 11px;
-  line-height: 1.35;
 }
 
 .assistant-hint {
@@ -841,4 +818,125 @@
   .assistant-suggestions {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Модальні вікна: Rename / Clear / Delete chat ---------- */
+.assistant-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--color-modal-overlay, rgb(29 32 56 / 40%));
+}
+
+.assistant-dialog {
+  width: 100%;
+  max-width: 380px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  box-shadow: 0 16px 48px var(--color-modal-shadow, rgb(32 32 51 / 25%));
+}
+
+.assistant-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.assistant-dialog-head h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.assistant-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--color-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.assistant-dialog-close:hover:not(:disabled) {
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+}
+
+.assistant-dialog-body p {
+  margin: 0 0 10px;
+  color: var(--color-secondary);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.assistant-dialog-body input {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 7px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+  font: inherit;
+  font-size: 11px;
+}
+
+.assistant-dialog-body input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.assistant-dialog-error {
+  margin: 6px 0 0;
+  color: var(--color-status-error-muted);
+  font-size: 10.5px;
+}
+
+.assistant-dialog-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+}
+
+.assistant-dialog-cancel,
+.assistant-dialog-confirm {
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.assistant-dialog-cancel {
+  padding-left: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+}
+
+.assistant-dialog-confirm {
+  color: #fff;
+  background: var(--color-accent);
+}
+
+.assistant-dialog-confirm:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.assistant-dialog-confirm:disabled,
+.assistant-dialog-cancel:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
