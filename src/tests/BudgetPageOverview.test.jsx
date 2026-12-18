@@ -1,9 +1,11 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import BudgetPage from '../pages/BudgetPage';
 import * as api from '../api/budgetApi';
+import { exportTransactions } from '../components/budget/exportTransactions';
 
 jest.mock('@iconscout/react-unicons', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../components/budget/ExpensesChart/ExpensesChart', () => () => null); // recharts не потрібен
+jest.mock('../components/budget/exportTransactions', () => ({ exportTransactions: jest.fn() }));
 jest.mock('../api/budgetApi', () => ({
   getBudgetOverview: jest.fn(), getBudgetSummary: jest.fn(), getBudgetRecords: jest.fn(), getShoppingLists: jest.fn(),
   updateBudgetCategory: jest.fn(), createBudgetRecord: jest.fn(), deleteBudgetRecord: jest.fn(),
@@ -47,6 +49,19 @@ describe('BudgetPage: початкове завантаження', () => {
     expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
     await waitFor(() => expect(api.getBudgetRecords).toHaveBeenCalled());
     expect(api.getBudgetRecords.mock.calls[0][0]).not.toHaveProperty('account_id');
+  });
+
+  it('кнопка Export на вкладці Transactions віддає поточні записи й місяць', async () => {
+    const records = [{ id: 1, type: 'expense', amount: 5, category_id: 1, date: `${key()}-01`, description: '' }];
+    api.getBudgetRecords.mockResolvedValue(records);
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    await screen.findByText('Add a transaction');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Export/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Export/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV (.csv)' }));
+    expect(exportTransactions).toHaveBeenCalledWith('csv', records, [expect.objectContaining({ id: 1 })], key());
   });
 
   it('зміна місяця запитує лише підсумок: категорії вже є', async () => {

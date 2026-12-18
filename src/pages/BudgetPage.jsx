@@ -16,6 +16,7 @@ import ExpensesChart from '../components/budget/ExpensesChart/ExpensesChart';
 import TransactionForm from '../components/budget/TransactionForm/TransactionForm';
 import TransactionFilters, { DEFAULT_FILTERS } from '../components/budget/TransactionFilters/TransactionFilters';
 import TransactionList from '../components/budget/TransactionList/TransactionList';
+import ExportMenu from '../components/budget/ExportMenu/ExportMenu';
 import BudgetLimits from '../components/budget/BudgetLimits/BudgetLimits';
 import LimitsSettings from '../components/budget/LimitsSettings/LimitsSettings';
 import ShoppingList from '../components/budget/ShoppingList/ShoppingList';
@@ -262,7 +263,10 @@ export default function BudgetPage() {
                 <section className="b-card">
                   <div className="b-card__head">
                     <h3 className="b-card__title">Transaction History</h3>
-                    <small>{visibleRecords.length} Transactions</small>
+                    <div className="b-card__tools">
+                      <small>{visibleRecords.length} Transactions</small>
+                      <ExportMenu records={visibleRecords} categories={categories} period={allDates ? 'all' : month} />
+                    </div>
                   </div>
                   <TransactionFilters filters={filters} onChange={setFilters} categories={categories} date={date} />
                   <TransactionList records={visibleRecords} categories={categories} onDelete={removeRecord} />

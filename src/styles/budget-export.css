@@ -1,0 +1,65 @@
+.b-card__tools { 
+    display: flex; 
+    align-items: center; 
+    gap: 12px; 
+}
+
+.b-export { 
+    position: relative; 
+}
+
+.b-export__btn {
+  display: inline-flex; 
+  align-items: center; 
+  gap: 6px; 
+  height: 28px; 
+  padding: 0 10px;
+  border: 1px solid var(--b-border); 
+  border-radius: 7px; 
+  background: var(--b-surface); 
+  color: var(--b-text);
+  font-size: 10px; 
+  font-weight: 600; 
+  cursor: pointer;
+}
+
+.b-export__btn:hover:not(:disabled) { 
+    border-color: var(--b-border-hover, var(--b-accent)); 
+}
+
+.b-export__btn:disabled { 
+    opacity: 0.5; 
+    cursor: not-allowed; 
+}
+
+.b-export__menu {
+  position: absolute; 
+  right: 0; top: calc(100% + 4px); 
+  z-index: 20; 
+  min-width: 140px; 
+  margin: 0; 
+  padding: 4px; 
+  list-style: none;
+  border: 1px solid var(--b-border); 
+  border-radius: 8px; 
+  background: var(--b-surface);
+  box-shadow: var(--b-shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.12));
+}
+
+.b-export__menu button {
+  display: block; 
+  width: 100%; 
+  padding: 7px 10px; 
+  border: 0; 
+  border-radius: 6px; 
+  background: transparent;
+  color: var(--b-text); 
+  font-size: 10px; 
+  text-align: left; 
+  cursor: pointer;
+}
+
+.b-export__menu button:hover, .b-export__menu button:focus-visible { 
+    background: var(--b-bg); 
+    outline: none; 
+}
