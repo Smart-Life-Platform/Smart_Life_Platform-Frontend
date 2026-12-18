@@ -8,6 +8,7 @@ import { useTaskContext } from '../context/TaskContext';
 import AssistantGlyph from '../components/common/AssistantGlyph';
 import AssistantBrief from '../components/assistant/AssistantBrief';
 import AssistantDialog from '../components/assistant/AssistantDialog';
+import AssistantHistoryDrawer from '../components/assistant/AssistantHistoryDrawer';
 import AssistantInsights from '../components/assistant/AssistantInsights';
 import useAssistantBrief from '../hooks/useAssistantBrief';
 import {
@@ -82,7 +83,9 @@ export default function AssistantPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [error, setError] = useState('');
+  // Відкрите модальне вікно: { type: 'rename' | 'clear' | 'delete', id }
   const [dialog, setDialog] = useState(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState('');
   const [renameValue, setRenameValue] = useState('');
@@ -182,6 +185,19 @@ export default function AssistantPage() {
     };
   }, [menuOpen]);
 
+  // Якщо в чаті вже є повідомлення, спершу просимо підтвердження (макет «Start a new chat?»).
+  function requestNewChat() {
+    if (sendingRef.current) return;
+    if (messages.length > 0) {
+      setMenuOpen(false);
+      setDialogError('');
+      setDialogBusy(false);
+      setDialog({ type: 'newchat' });
+    } else {
+      startNewChat();
+    }
+  }
+
   function startNewChat() {
     if (sendingRef.current) return;
     threadRequestId.current += 1;
@@ -212,6 +228,11 @@ export default function AssistantPage() {
   async function submitDialog() {
     if (!dialog || sendingRef.current) return;
     const { type, id } = dialog;
+    if (type === 'newchat') {
+      setDialog(null);
+      startNewChat();
+      return;
+    }
     const requestId = threadRequestId.current;
     setDialogBusy(true);
     setDialogError('');
@@ -481,10 +502,10 @@ export default function AssistantPage() {
           <p>A little clarity for everything on your plate.</p>
         </div>
         <div className="assistant-head-actions">
-          <button type="button" className="assistant-ghost" onClick={() => setTab('history')}>
+          <button type="button" className="assistant-ghost" onClick={() => setHistoryOpen(true)}>
             <UilCommentAlt size="14" /> History
           </button>
-          <button type="button" className="assistant-primary" onClick={startNewChat} disabled={sending}>
+          <button type="button" className="assistant-primary" onClick={requestNewChat} disabled={sending}>
             <UilPlus size="14" /> New chat
           </button>
         </div>
@@ -520,6 +541,28 @@ export default function AssistantPage() {
         </aside>
       </div>
 
+      {historyOpen && (
+        <AssistantHistoryDrawer
+          conversations={conversations}
+          activeId={activeId}
+          loading={loadingList}
+          disabled={sending}
+          suspended={Boolean(dialog)}
+          onClose={() => setHistoryOpen(false)}
+          onOpen={(id) => { setHistoryOpen(false); openConversation(id); }}
+          onAction={(type, id) => openDialog(type, id)}
+        />
+      )}
+      {dialog?.type === 'newchat' && (
+        <AssistantDialog
+          title="Start a new chat?"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Start New Chat"
+        >
+          <p>Your current conversation will be saved in History. You can return to it at any time.</p>
+        </AssistantDialog>
+      )}
       {dialog?.type === 'rename' && (
         <AssistantDialog
           title="Rename chat"
