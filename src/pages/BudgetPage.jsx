@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/budget.css';
 import '../styles/budget-api.css';
 import '../styles/budget-modals.css';
+import '../styles/budget-responsive.css';
 import { monthKey, monthLabel } from '../components/budget/budgetUtils';
 import {
   updateBudgetCategory, getBudgetOverview,

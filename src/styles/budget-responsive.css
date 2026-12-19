@@ -1,0 +1,66 @@
+/* Адаптація сторінки «Budget» під планшет (641–900px) і телефон (до 640px), за макетами Tablet і Mobile.
+   Підключається ПІСЛЯ budget.css, budget-api.css і budget-modals.css: перекриває їхнє правило «усе в одну колонку до 900px». */
+
+/* Покупки: картка не виходить за вузький екран навіть до 260px */
+.budget-page .shopping { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+
+/* ---------- Планшет: колонки лишаються, як у макеті ---------- */
+@media (min-width: 641px) and (max-width: 900px) {
+  .budget-page .b-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .budget-page .b-stat__value { font-size: 19px; }
+  .budget-page .budget-grid--overview { grid-template-columns: minmax(200px, .85fr) minmax(0, 1.3fr); }
+  .budget-page .budget-grid--transactions { grid-template-columns: minmax(190px, 230px) minmax(0, 1fr); }
+  .budget-page .budget-grid--limits { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+
+/* ---------- Телефон ---------- */
+@media (max-width: 640px) {
+  .budget-page .budget-head { padding-top: 12px; }
+  /* заголовок окремим рядком, перемикач місяця під ним */
+  .budget-page .budget-head__row { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .budget-page .budget-head h1 { font-size: 19px; }
+  .budget-page .budget-toolbar { margin-right: 0; flex-wrap: wrap; }
+
+  /* вкладки в один рядок із горизонтальним прокручуванням («Limits» може виходити за край, як у макеті) */
+  /* усі чотири вкладки вміщуються в ширину екрана (розтягуються порівну); якщо екран зовсім вузький — прокручуються */
+  .budget-page .budget-head .budget-tabs { gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .budget-page .budget-head .budget-tabs::-webkit-scrollbar { display: none; }
+  .budget-page .budget-head .budget-tabs button { flex: 1 0 auto; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+
+  .budget-page .budget-body { padding: 12px; min-height: 320px; }
+  .budget-page .b-card { padding: 12px; }
+
+  /* три картки зі сумами лишаються в один ряд, але компактніші */
+  .budget-page .b-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .budget-page .b-stats .b-stat { gap: 4px; padding: 10px 8px 12px; min-width: 0; }
+  .budget-page .b-stats .b-stat__label { font-size: 8px; }
+  /* розмір суми залежить від ширини екрана, щоб «10 000 000 ₴» не впиралося в край картки */
+  .budget-page .b-stats .b-stat__value { font-size: clamp(11px, 3.2vw, 14px); line-height: 1.25; overflow-wrap: anywhere; }
+
+  .budget-page .budget-grid { gap: 12px; }
+  .budget-page .budget-grid--overview,
+  .budget-page .budget-grid--transactions,
+  .budget-page .budget-grid--limits { grid-template-columns: minmax(0, 1fr); }
+  .budget-page .shopping { grid-template-columns: minmax(0, 1fr); }
+  .budget-page .donut__ring { max-width: 220px; }
+
+  /* заголовок картки (назва, лічильник, Export) переноситься, а не вилазить за край */
+  .budget-page .b-card__head { flex-wrap: wrap; gap: 6px 10px; }
+  .budget-page .b-card__tools { margin-left: auto; }
+
+  /* довгі описи й назви не розтягують картки */
+  .budget-page .tx-list__info strong,
+  .budget-page .tx-list__info small { overflow-wrap: anywhere; }
+  .budget-page .cat-list__row span { overflow-wrap: anywhere; }
+
+  /* фільтри історії: «Type» і «Category» ділять перший рядок, дата й Reset — другий, як у макеті */
+  .budget-page .tx-filters .b-dropdown:nth-child(-n+2) { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .budget-page .tx-filters .b-dropdown:nth-child(-n+2) .b-dropdown__trigger { width: 100%; justify-content: space-between; }
+
+  .budget-page .b-dropdown__panel { max-width: calc(100vw - 32px); }
+}
+
+/* зовсім вузькі екрани: картки зі сумами одна під одною, щоб великі суми читалися повністю */
+@media (max-width: 340px) {
+  .budget-page .b-stats { grid-template-columns: minmax(0, 1fr); }
+}
