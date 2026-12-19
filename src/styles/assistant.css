@@ -342,12 +342,18 @@
 
 .assistant-message.assistant .assistant-bubble {
   color: var(--color-text-primary);
-  background: var(--color-surface-muted);
+  background: var(--assistant-bot-bubble, var(--color-surface-muted));
 }
 
 .assistant-message.user .assistant-bubble {
   color: var(--color-text-primary);
-  background: var(--color-purple);
+  background: var(--assistant-user-bubble, var(--color-purple));
+}
+
+/* Темна тема: кольори бульбашок із макетів (решту бере з глобальної палітри avenor.css). */
+:root[data-theme='dark'] .assistant-page {
+  --assistant-user-bubble: #342f50;
+  --assistant-bot-bubble: var(--color-canvas);
 }
 
 .assistant-text {
@@ -540,33 +546,10 @@
 }
 
 .assistant-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   margin: 0;
   padding: 8px 18px;
   color: var(--color-status-error-muted);
   font-size: 11px;
-}
-
-.assistant-retry {
-  flex: 0 0 auto;
-  padding: 4px 10px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.assistant-notice {
-  margin: 6px 0 0;
-  color: var(--color-secondary);
-  font-size: 11px;
-  line-height: 1.35;
 }
 
 .assistant-hint {
@@ -841,4 +824,294 @@
   .assistant-suggestions {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Модальні вікна: Rename / Clear / Delete chat ---------- */
+.assistant-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--color-modal-overlay, rgb(29 32 56 / 40%));
+}
+
+.assistant-dialog {
+  width: 100%;
+  max-width: 380px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  box-shadow: 0 16px 48px var(--color-modal-shadow, rgb(32 32 51 / 25%));
+}
+
+.assistant-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.assistant-dialog-head h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.assistant-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--color-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.assistant-dialog-close:hover:not(:disabled) {
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+}
+
+.assistant-dialog-body p {
+  margin: 0 0 10px;
+  color: var(--color-secondary);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.assistant-dialog-body input {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 7px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+  font: inherit;
+  font-size: 11px;
+}
+
+.assistant-dialog-body input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.assistant-dialog-error {
+  margin: 6px 0 0;
+  color: var(--color-status-error-muted);
+  font-size: 10.5px;
+}
+
+.assistant-dialog-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+}
+
+.assistant-dialog-cancel,
+.assistant-dialog-confirm {
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.assistant-dialog-cancel {
+  padding-left: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+}
+
+.assistant-dialog-confirm {
+  color: #fff;
+  background: var(--color-accent);
+}
+
+.assistant-dialog-confirm:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.assistant-dialog-confirm:disabled,
+.assistant-dialog-cancel:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- Панель «Chat History» (кнопка History) ---------- */
+.assistant-drawer-backdrop {
+  z-index: 40;
+  place-items: stretch end;
+  padding: 12px;
+}
+
+.assistant-drawer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 300px;
+  padding: 16px 14px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  box-shadow: 0 16px 48px var(--color-modal-shadow, rgb(32 32 51 / 25%));
+}
+
+.assistant-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.assistant-drawer-head h3 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.assistant-drawer-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-bottom: 14px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 7px;
+  color: var(--color-secondary);
+  background: var(--color-surface-muted);
+}
+
+.assistant-drawer-search:focus-within {
+  border-color: var(--color-accent);
+}
+
+.assistant-drawer-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  color: var(--color-text-primary);
+  background: transparent;
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.assistant-drawer-list {
+  flex: 0 1 auto;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.assistant-drawer-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  padding-right: 4px;
+  border-radius: 8px;
+}
+
+.assistant-drawer-list li:hover,
+.assistant-drawer-list li.active {
+  background: var(--color-purple);
+}
+
+.assistant-drawer-open {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-drawer-open:disabled {
+  cursor: default;
+}
+
+.assistant-drawer-open strong {
+  display: block;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-drawer-open span {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-secondary);
+  font-size: 8.5px;
+}
+
+.assistant-row-menu {
+  position: relative;
+}
+
+.assistant-drawer-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--color-secondary);
+  font-size: 8.5px;
+}
+
+.assistant-drawer .assistant-hint {
+  padding: 8px 4px;
+}
+
+.assistant-search-clear {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--color-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.assistant-search-clear:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+}
+
+.assistant-drawer-empty {
+  margin-top: 36px;
+  padding: 0 4px;
+}
+
+.assistant-drawer-empty strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.assistant-drawer-empty p {
+  margin: 8px 0 0;
+  color: var(--color-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.assistant-row-menu .assistant-menu-list {
+  min-width: 130px;
 }
