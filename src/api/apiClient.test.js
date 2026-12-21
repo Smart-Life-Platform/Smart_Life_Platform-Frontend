@@ -30,5 +30,7 @@ it.each([404, 405])('Budget fallback works through the real interceptor for stat
   apiClient.defaults.adapter = adapter;
   const result = await getBudgetOverview('2026-12');
   expect(result.summary.balance).toBe(10);
-  expect(adapter).toHaveBeenCalledTimes(4);
+  expect(adapter.mock.calls.map(([config]) => config.url).sort()).toEqual([
+    '/budget/categories/', '/budget/overview/', '/budget/summary/',
+  ]);
 });

@@ -67,7 +67,6 @@ export default function OverviewPage() {
   const {
     tasks,
     overdueTasks,
-    calendarTasks,
     statuses,
     categories,
     activeBoard,
@@ -134,37 +133,6 @@ export default function OverviewPage() {
     loadEvents();
     loadBudget();
   }, [loadBudget, loadEvents]);
-
-  // Retry task loading if tasks are empty after initial load
-  useEffect(() => {
-    if (!activeBoard?.id || tasksLoading) return;
-    
-    // Only retry once if tasks array is empty (might be a timing issue with API)
-    if (tasks.length === 0 && overdueTasks.length === 0) {
-      const retryTimer = setTimeout(() => {
-        loadTasks().catch((err) => {
-          console.error('Retry loadTasks failed:', err);
-        });
-      }, 2000); // 2 seconds delay
-      
-      return () => clearTimeout(retryTimer);
-    }
-  }, [activeBoard?.id, tasks.length, overdueTasks.length, tasksLoading, loadTasks]);
-
-  // Retry calendar tasks loading if empty
-  useEffect(() => {
-    if (!activeBoard?.id || tasksLoading) return;
-    
-    if (calendarTasks.length === 0) {
-      const retryTimer = setTimeout(() => {
-        loadCalendarTasks('week', todayKey).catch((err) => {
-          console.error('Retry loadCalendarTasks failed:', err);
-        });
-      }, 2000);
-      
-      return () => clearTimeout(retryTimer);
-    }
-  }, [activeBoard?.id, calendarTasks.length, tasksLoading, loadCalendarTasks, todayKey]);
 
   useEffect(() => {
     let active = true;
