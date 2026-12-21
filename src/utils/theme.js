@@ -17,6 +17,14 @@ export function readLocalTheme() {
   }
 }
 
+export function hasLocalThemePreference() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function applyTheme(theme) {
   const next = normalizeTheme(theme);
   setDocumentTheme(next);
@@ -25,6 +33,7 @@ export function applyTheme(theme) {
   } catch {
     // storage can be unavailable (private mode); the theme still applies for this session
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('smart-life-theme-change'));
 }
 
 // Apply the last used theme as soon as the app loads, so a refresh does not flash light.

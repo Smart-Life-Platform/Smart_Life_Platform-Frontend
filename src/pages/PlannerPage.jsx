@@ -52,13 +52,13 @@ export default function PlannerPage() {
     tasks, overdueTasks, calendarTasks, statuses, categories, priorities, loading, loadTasks, loadCalendarTasks,
     createTask, updateTask, setTaskStatus, deleteTask,
   } = useTaskContext();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const showCalendar = searchParams.get('view') === 'calendar';
   const [calendarView, setCalendarView] = useState('week');
   const [selectedTask, setSelectedTask] = useState(null);
   const [selectedHour, setSelectedHour] = useState(new Date().getHours());
   const [selectedBlock, setSelectedBlock] = useState(Math.floor(new Date().getHours() / 4));
-  const { week, days, shiftWeek, resetToToday, todayKey } = useCalendar(calendarView);
+  const { week, days, shiftWeek, resetToToday, goToDate, todayKey } = useCalendar(calendarView);
   const calendarSettings = useCalendarSettings();
   const preferences = calendarSettings.settings.preferences;
   const windowError = `You can schedule tasks up to ${windowLabel(preferences.schedulingWeeks)} ahead. Change this in Settings → Preferences.`;
@@ -116,6 +116,26 @@ export default function PlannerPage() {
     })
   );
   const calendarHeading = calendarDateLabel(calendarView, week, days);
+  const mobileAgendaDays = calendarView === 'month'
+    ? days.filter((day) => day.getMonth() === week.getMonth() && day.getFullYear() === week.getFullYear())
+    : calendarView === 'week' ? days : [];
+
+  function agendaEntriesFor(day) {
+    const key = dateKey(day);
+    const tasksForDay = (calendarTasksByDate[key] || []).map((task) => ({
+      item: task,
+      kind: 'task',
+      time: (task.due_time || '09:00').slice(0, 5),
+      label: statusName(task, statuses),
+    }));
+    const eventsForDay = (eventsByDate[key] || []).map((event) => ({
+      item: event,
+      kind: 'event',
+      time: event.start_time ? event.start_time.slice(0, 5) : 'All day',
+      label: event.category_name || 'Event',
+    }));
+    return [...tasksForDay, ...eventsForDay].sort((a, b) => a.time.localeCompare(b.time));
+  }
 
   useEffect(() => {
     const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
@@ -166,6 +186,16 @@ export default function PlannerPage() {
     setSelectedEvent(match);
   }, [eventParam, events, resetToToday]);
 
+  useEffect(() => {
+    if (searchParams.get('createEvent') !== '1') return;
+    setEventForm({ date: dateKey(new Date()), event: null, clickTime: null });
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('createEvent');
+      return next;
+    }, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const openCreate = (date = todayKey()) => {
     if (!isWithinWindow(date, preferences.schedulingWeeks)) {
       setError(windowError);
@@ -177,7 +207,7 @@ export default function PlannerPage() {
   };
   const selectCalendarDate = (date, clickTime = null) => {
     if (calendarView === 'month') {
-      resetToToday(date);
+      goToDate(date);
       setCalendarView('day');
       return;
     }
@@ -412,6 +442,23 @@ export default function PlannerPage() {
         </div>
       </div>
 
+      {calendarView === 'week' && (
+        <nav className="calendar-mobile-week-strip" aria-label="Select a day">
+          {days.map((day) => (
+            <button
+              type="button"
+              key={dateKey(day)}
+              className={dateKey(day) === dateKey(week) ? 'selected' : ''}
+              onClick={() => goToDate(dateKey(day))}
+              aria-current={dateKey(day) === dateKey(week) ? 'date' : undefined}
+            >
+              <span>{day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+              <strong>{day.getDate()}</strong>
+            </button>
+          ))}
+        </nav>
+      )}
+
       {error && <p className="form-error">{error}</p>}
 
       <div className={`calendar-stage${selectedTask || selectedEvent ? ' with-details' : ''}`}>
@@ -437,6 +484,36 @@ export default function PlannerPage() {
           />
         )}
       </div>
+
+      {mobileAgendaDays.length > 0 && (
+        <section className={`calendar-mobile-agenda calendar-mobile-agenda-${calendarView}`} aria-label={`${calendarView} agenda`}>
+          <h2>{calendarView === 'month' ? `${week.toLocaleDateString('en-US', { month: 'long' })} agenda` : 'Week agenda'}</h2>
+          {mobileAgendaDays.map((day) => {
+            const entries = agendaEntriesFor(day);
+            if (calendarView === 'month' && !entries.length) return null;
+            return (
+              <section className="calendar-agenda-day" key={dateKey(day)}>
+                <h3>{day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h3>
+                {entries.length ? entries.map(({ item, kind, time, label }) => (
+                  <button
+                    type="button"
+                    className={`calendar-agenda-item ${kind}`}
+                    key={`${kind}-${item.id}`}
+                    style={{ '--category-color': item.categoryColor || 'var(--color-accent)' }}
+                    onClick={() => (kind === 'event' ? selectEvent(item) : selectTask(item))}
+                  >
+                    <time>{time}</time>
+                    <span>
+                      <strong>{item.title}</strong>
+                      <small>{label}</small>
+                    </span>
+                  </button>
+                )) : <p className="calendar-agenda-empty">Nothing scheduled</p>}
+              </section>
+            );
+          })}
+        </section>
+      )}
 
       <div className="calendar-legend">
         <span className="calendar-legend-item"><i className="calendar-legend-dot task" />Tasks</span>

@@ -7,12 +7,16 @@ import {
 import { useTaskContext } from '../context/TaskContext';
 import AssistantGlyph from '../components/common/AssistantGlyph';
 import AssistantBrief from '../components/assistant/AssistantBrief';
+import AssistantDialog from '../components/assistant/AssistantDialog';
+import AssistantHistoryDrawer from '../components/assistant/AssistantHistoryDrawer';
 import AssistantInsights from '../components/assistant/AssistantInsights';
 import useAssistantBrief from '../hooks/useAssistantBrief';
 import {
+  clearConversation,
   deleteConversation,
   getConversation,
   getConversations,
+  renameConversation,
   sendMessage,
 } from '../api/assistantApi';
 import '../styles/assistant.css';
@@ -28,7 +32,6 @@ const SUGGESTIONS = [
 const TABS = [
   { id: 'assistant', label: 'Assistant', Icon: AssistantGlyph },
   { id: 'history', label: 'Conversation history', Icon: UilCommentAlt },
-  { id: 'brief', label: 'Daily brief', Icon: UilCalendarAlt },
 ];
 
 const toMessage = (message) => ({
@@ -79,6 +82,12 @@ export default function AssistantPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [error, setError] = useState('');
+  // Відкрите модальне вікно: { type: 'rename' | 'clear' | 'delete', id }
+  const [dialog, setDialog] = useState(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogError, setDialogError] = useState('');
+  const [renameValue, setRenameValue] = useState('');
 
   const threadRef = useRef(null);
   const inputRef = useRef(null);
@@ -175,6 +184,19 @@ export default function AssistantPage() {
     };
   }, [menuOpen]);
 
+  // Якщо в чаті вже є повідомлення, спершу просимо підтвердження (макет «Start a new chat?»).
+  function requestNewChat() {
+    if (sendingRef.current) return;
+    if (messages.length > 0) {
+      setMenuOpen(false);
+      setDialogError('');
+      setDialogBusy(false);
+      setDialog({ type: 'newchat' });
+    } else {
+      startNewChat();
+    }
+  }
+
   function startNewChat() {
     if (sendingRef.current) return;
     threadRequestId.current += 1;
@@ -189,22 +211,60 @@ export default function AssistantPage() {
     inputRef.current?.focus();
   }
 
-  async function removeConversation(id) {
-    if (sendingRef.current) return;
-    if (!window.confirm('Delete this conversation with the assistant?')) return;
-    const requestId = threadRequestId.current;
+  function openDialog(type, id = activeId) {
+    if (sendingRef.current || !id) return;
     setMenuOpen(false);
+    setDialogError('');
+    setDialogBusy(false);
+    if (type === 'rename') {
+      setRenameValue(conversations.find((conversation) => conversation.id === id)?.title || '');
+    }
+    setDialog({ type, id });
+  }
+
+  const closeDialog = useCallback(() => setDialog(null), []);
+
+  async function submitDialog() {
+    if (!dialog || sendingRef.current) return;
+    const { type, id } = dialog;
+    if (type === 'newchat') {
+      setDialog(null);
+      startNewChat();
+      return;
+    }
+    const requestId = threadRequestId.current;
+    setDialogBusy(true);
+    setDialogError('');
     try {
-      await deleteConversation(id);
-      setConversations((current) => current.filter((conversation) => conversation.id !== id));
-      if (activeId === id && requestId === threadRequestId.current) {
-        threadRequestId.current += 1;
-        setLoadingThread(false);
-        setActiveId(null);
-        setMessages([]);
+      if (type === 'rename') {
+        const title = renameValue.trim();
+        await renameConversation(id, title);
+        setConversations((current) => current.map((conversation) => (
+          conversation.id === id ? { ...conversation, title } : conversation
+        )));
+      } else if (type === 'clear') {
+        await clearConversation(id);
+        if (activeId === id) {
+          threadRequestId.current += 1;
+          setLoadingThread(false);
+          setMessages([]);
+          setError('');
+        }
+      } else {
+        await deleteConversation(id);
+        setConversations((current) => current.filter((conversation) => conversation.id !== id));
+        if (activeId === id && requestId === threadRequestId.current) {
+          threadRequestId.current += 1;
+          setLoadingThread(false);
+          setActiveId(null);
+          setMessages([]);
+        }
       }
-    } catch (deleteError) {
-      if (requestId === threadRequestId.current) setError(deleteError.message);
+      setDialog(null);
+    } catch (dialogFailure) {
+      setDialogError(dialogFailure.message || 'Something went wrong. Please try again.');
+    } finally {
+      setDialogBusy(false);
     }
   }
 
@@ -298,17 +358,14 @@ export default function AssistantPage() {
           </button>
           {menuOpen && (
             <div className="assistant-menu-list" role="menu">
-              <button type="button" role="menuitem" onClick={startNewChat} disabled={sending}>
-                <UilPlus size="14" /> New chat
+              <button type="button" role="menuitem" onClick={() => openDialog('rename')} disabled={sending || !activeId}>
+                Rename chat
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="danger"
-                onClick={() => removeConversation(activeId)}
-                disabled={sending || !activeId}
-              >
-                <UilTrashAlt size="14" /> Delete conversation
+              <button type="button" role="menuitem" onClick={() => openDialog('clear')} disabled={sending || !activeId}>
+                Clear chat
+              </button>
+              <button type="button" role="menuitem" className="danger" onClick={() => openDialog('delete')} disabled={sending || !activeId}>
+                Delete chat
               </button>
             </div>
           )}
@@ -422,7 +479,7 @@ export default function AssistantPage() {
                 type="button"
                 className="assistant-conversation-delete"
                 disabled={sending}
-                onClick={() => removeConversation(conversation.id)}
+                onClick={() => openDialog('delete', conversation.id)}
                 aria-label={`Delete ${conversation.title || 'conversation'}`}
               >
                 <UilTrashAlt size="14" />
@@ -444,10 +501,10 @@ export default function AssistantPage() {
           <p>A little clarity for everything on your plate.</p>
         </div>
         <div className="assistant-head-actions">
-          <button type="button" className="assistant-ghost" onClick={() => setTab('history')}>
+          <button type="button" className="assistant-ghost" onClick={() => setHistoryOpen(true)}>
             <UilCommentAlt size="14" /> History
           </button>
-          <button type="button" className="assistant-primary" onClick={startNewChat} disabled={sending}>
+          <button type="button" className="assistant-primary" onClick={requestNewChat} disabled={sending}>
             <UilPlus size="14" /> New chat
           </button>
         </div>
@@ -475,13 +532,81 @@ export default function AssistantPage() {
         <div className="assistant-main">
           {tab === 'assistant' && chatCard}
           {tab === 'history' && historyCard}
-          {tab === 'brief' && <AssistantBrief brief={brief} onPlan={planDay} disabled={sending || busy} />}
         </div>
         <aside className="assistant-rail">
           <AssistantInsights insights={insights} updatedAt={updatedAt} />
-          {tab !== 'brief' && <AssistantBrief brief={brief} onPlan={planDay} disabled={sending || busy} />}
+          <AssistantBrief brief={brief} onPlan={planDay} disabled={sending || busy} />
         </aside>
       </div>
+
+      {historyOpen && (
+        <AssistantHistoryDrawer
+          conversations={conversations}
+          activeId={activeId}
+          loading={loadingList}
+          disabled={sending}
+          suspended={Boolean(dialog)}
+          onClose={() => setHistoryOpen(false)}
+          onOpen={(id) => { setHistoryOpen(false); openConversation(id); }}
+          onAction={(type, id) => openDialog(type, id)}
+        />
+      )}
+      {dialog?.type === 'newchat' && (
+        <AssistantDialog
+          title="Start a new chat?"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Start New Chat"
+        >
+          <p>Your current conversation will be saved in History. You can return to it at any time.</p>
+        </AssistantDialog>
+      )}
+      {dialog?.type === 'rename' && (
+        <AssistantDialog
+          title="Rename chat"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Save"
+          confirmDisabled={!renameValue.trim()}
+          busy={dialogBusy}
+          error={dialogError}
+        >
+          <p>Choose a clear title so you can find this conversation later.</p>
+          <input
+            type="text"
+            aria-label="Chat title"
+            value={renameValue}
+            maxLength={80}
+            onChange={(event) => setRenameValue(event.target.value)}
+          />
+        </AssistantDialog>
+      )}
+      {dialog?.type === 'clear' && (
+        <AssistantDialog
+          title="Clear chat?"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Clear"
+          busy={dialogBusy}
+          error={dialogError}
+        >
+          <p>Are you sure you want to clear this conversation?</p>
+          <p>All messages will be removed. This cannot be undone.</p>
+        </AssistantDialog>
+      )}
+      {dialog?.type === 'delete' && (
+        <AssistantDialog
+          title="Delete chat?"
+          onClose={closeDialog}
+          onSubmit={submitDialog}
+          confirmLabel="Delete"
+          busy={dialogBusy}
+          error={dialogError}
+        >
+          <p>Are you sure you want to delete this conversation?</p>
+          <p>The conversation and its messages will be permanently removed from History. This cannot be undone.</p>
+        </AssistantDialog>
+      )}
     </div>
   );
 }

@@ -20,6 +20,8 @@ jobs:
 
     env:
       CI: true
+      supabaseUrl : ${{ secrets.REACT_APP_SUPABASE_UR }}
+      supabasePublicKey : ${{ secrets.REACT_APP_SUPABASE_PUBLIC_KEY }}
 
     steps:
       - name: Checkout repository
@@ -55,6 +57,8 @@ jobs:
           curl -X POST "$VERCEL_DEPLOY_HOOK_MAIN"
         env:
           VERCEL_DEPLOY_HOOK_MAIN: ${{ secrets.VERCEL_DEPLOY_HOOK_MAIN }}
+          supabaseUrl : ${{ secrets.REACT_APP_SUPABASE_UR }}
+          supabasePublicKey : ${{ secrets.REACT_APP_SUPABASE_PUBLIC_KEY }}
 
   deploy-developer:
     name: Deploy developer
@@ -71,3 +75,5 @@ jobs:
           curl -X POST "$VERCEL_DEPLOY_HOOK_DEVELOPER"
         env:
           VERCEL_DEPLOY_HOOK_DEVELOPER: ${{ secrets.VERCEL_DEPLOY_HOOK_DEVELOPER }}
+          supabaseUrl : ${{ secrets.REACT_APP_SUPABASE_UR }}
+          supabasePublicKey : ${{ secrets.REACT_APP_SUPABASE_PUBLIC_KEY }}

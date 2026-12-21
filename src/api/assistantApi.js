@@ -14,6 +14,11 @@ export const getConversation = async (id) => (await apiClient.get(`${BASE}/conve
 export const createConversation = async (title) =>
   (await apiClient.post(`${BASE}/conversations/`, title ? { title } : {})).data;
 
+export const renameConversation = async (id, title) =>
+  (await apiClient.patch(`${BASE}/conversations/${id}/rename/`, { title })).data;
+
+export const clearConversation = (id) => apiClient.post(`${BASE}/conversations/${id}/clear/`);
+
 export const deleteConversation = (id) => apiClient.delete(`${BASE}/conversations/${id}/`);
 
 export const sendMessage = async ({ message, conversationId }) => {

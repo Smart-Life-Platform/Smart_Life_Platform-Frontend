@@ -103,3 +103,16 @@ test('keeps Overview and removes Automations and Knowledge from navigation', () 
   expect(screen.queryByRole('link', { name: 'Automations' })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Knowledge' })).not.toBeInTheDocument();
 });
+
+test('closes the mobile panel by clicking outside instead of a close button', () => {
+  const onCloseMobile = jest.fn();
+  render(
+    <MemoryRouter>
+      <Header mobileOpen onCloseMobile={onCloseMobile} />
+    </MemoryRouter>
+  );
+
+  expect(screen.queryByRole('button', { name: 'Close menu' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Close navigation panel' }));
+  expect(onCloseMobile).toHaveBeenCalledTimes(1);
+});

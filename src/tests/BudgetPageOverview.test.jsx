@@ -1,9 +1,11 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import BudgetPage from '../pages/BudgetPage';
 import * as api from '../api/budgetApi';
+import { exportTransactions } from '../components/budget/exportTransactions';
 
 jest.mock('@iconscout/react-unicons', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../components/budget/ExpensesChart/ExpensesChart', () => () => null); // recharts не потрібен
+jest.mock('../components/budget/exportTransactions', () => ({ exportTransactions: jest.fn() }));
 jest.mock('../api/budgetApi', () => ({
   getBudgetOverview: jest.fn(), getBudgetSummary: jest.fn(), getBudgetRecords: jest.fn(), getShoppingLists: jest.fn(),
   updateBudgetCategory: jest.fn(), createBudgetRecord: jest.fn(), deleteBudgetRecord: jest.fn(),
@@ -20,7 +22,7 @@ const summary = (month, expense = 40) => ({ month, income: 100, expense, balance
 
 beforeEach(() => {
   jest.clearAllMocks();
-  api.getBudgetOverview.mockImplementation(async (month) => ({ categories: [category], accounts: [], summary: summary(month) }));
+  api.getBudgetOverview.mockImplementation(async (month) => ({ categories: [category], summary: summary(month) }));
   api.getBudgetSummary.mockImplementation(async (month) => summary(month, 55));
   api.getBudgetRecords.mockResolvedValue([]);
   api.getShoppingLists.mockResolvedValue([]);
@@ -31,17 +33,42 @@ describe('BudgetPage: початкове завантаження', () => {
     render(<BudgetPage />);
     await screen.findByText('Expense Categories');
     expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
-    expect(api.getBudgetOverview).toHaveBeenCalledWith(key(), 'all');
+    expect(api.getBudgetOverview).toHaveBeenCalledWith(key());
     expect(api.getBudgetSummary).not.toHaveBeenCalled();
     expect(api.getShoppingLists).not.toHaveBeenCalled();
     expect(api.getBudgetRecords).not.toHaveBeenCalled();
+  });
+
+  it('вибору рахунку немає ні в шапці, ні у формі транзакції, а історія запитується без account_id', async () => {
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/All Accounts/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    await screen.findByText('Add a transaction');
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
+    await waitFor(() => expect(api.getBudgetRecords).toHaveBeenCalled());
+    expect(api.getBudgetRecords.mock.calls[0][0]).not.toHaveProperty('account_id');
+  });
+
+  it('кнопка Export на вкладці Transactions віддає поточні записи й місяць', async () => {
+    const records = [{ id: 1, type: 'expense', amount: 5, category_id: 1, date: `${key()}-01`, description: '' }];
+    api.getBudgetRecords.mockResolvedValue(records);
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    await screen.findByText('Add a transaction');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Export/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Export/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV (.csv)' }));
+    expect(exportTransactions).toHaveBeenCalledWith('csv', records, [expect.objectContaining({ id: 1 })], key());
   });
 
   it('зміна місяця запитує лише підсумок: категорії вже є', async () => {
     render(<BudgetPage />);
     await screen.findByText('Expense Categories');
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
-    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key(-1), 'all'));
+    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key(-1)));
     await screen.findByText('Expense Categories');
     expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
   });
@@ -88,7 +115,7 @@ describe('BudgetPage: початкове завантаження', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Food' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.createBudgetRecord).toHaveBeenCalled());
-    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key(), 'all'));
+    await waitFor(() => expect(api.getBudgetSummary).toHaveBeenCalledWith(key()));
     expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
   });
 });

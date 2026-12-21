@@ -67,7 +67,7 @@ export function TaskProvider({ children }) {
     const requestId = ++taskRequestId.current;
     setLoading(true);
     try {
-      const data = await getTasks({ ...(activeBoard ? { board: activeBoard.id } : {}), ...params });
+      const data = await getTasks({ ...(activeBoardId ? { board: activeBoardId } : {}), ...params });
       if (requestId !== taskRequestId.current) return;
       setTasks(taskList(data));
 
@@ -81,16 +81,16 @@ export function TaskProvider({ children }) {
     } finally {
       if (requestId === taskRequestId.current) setLoading(false);
     }
-  }, [activeBoard]);
+  }, [activeBoardId]);
 
   const loadCalendarTasks = useCallback(async (view, date) => {
     const requestId = ++calendarRequestId.current;
     setCalendarTasks([]);
-    const params = { ...(activeBoard ? { board: activeBoard.id } : {}), date };
+    const params = { ...(activeBoardId ? { board: activeBoardId } : {}), date };
     const request = view === 'month' ? getTasksByMonth : view === 'week' ? getTasksByWeek : getTasksByDay;
     const data = await request(params);
     if (requestId === calendarRequestId.current) setCalendarTasks(taskList(data));
-  }, [activeBoard]);
+  }, [activeBoardId]);
 
   /**
    * Loads every list once. Deliberately independent of `activeBoard`: re-running it
@@ -340,13 +340,13 @@ export function TaskProvider({ children }) {
     return updatedTask;
   }, [activeBoard, tasks]);
 
-  const setTaskStatus = useCallback(async (id, statusOrName, statusId) => {
+  const setTaskStatus = useCallback(async (id, statusOrName, statusId, isCompleted) => {
     const statusName = typeof statusOrName === 'string' ? statusOrName : statusOrName?.name;
     const resolvedStatusId = statusId ?? (typeof statusOrName === 'object' ? statusOrName?.id : undefined);
 
     let task;
     try {
-      task = await setTaskStatusRequest(id, statusName);
+      task = await setTaskStatusRequest(id, statusName, resolvedStatusId, isCompleted);
     } catch (setStatusError) {
       if (resolvedStatusId !== undefined) {
         task = await updateTaskRequest(id, { status_id: resolvedStatusId });

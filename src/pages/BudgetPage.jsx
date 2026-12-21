@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/budget.css';
 import '../styles/budget-api.css';
 import '../styles/budget-modals.css';
-import { accountParams } from '../components/budget/accounts';
+import '../styles/budget-responsive.css';
 import { monthKey, monthLabel } from '../components/budget/budgetUtils';
 import {
   updateBudgetCategory, getBudgetOverview,
@@ -11,13 +11,13 @@ import {
   createShoppingItem, updateShoppingItem, setShoppingItemPurchased, deleteShoppingItem,
 } from '../api/budgetApi';
 import MonthSwitcher from '../components/budget/MonthSwitcher/MonthSwitcher';
-import AccountSelect from '../components/budget/AccountSelect/AccountSelect';
 import BudgetOverview from '../components/budget/BudgetOverview/BudgetOverview';
 import CategoryExpenses from '../components/budget/CategoryExpenses/CategoryExpenses';
 import ExpensesChart from '../components/budget/ExpensesChart/ExpensesChart';
 import TransactionForm from '../components/budget/TransactionForm/TransactionForm';
 import TransactionFilters, { DEFAULT_FILTERS } from '../components/budget/TransactionFilters/TransactionFilters';
 import TransactionList from '../components/budget/TransactionList/TransactionList';
+import ExportMenu from '../components/budget/ExportMenu/ExportMenu';
 import BudgetLimits from '../components/budget/BudgetLimits/BudgetLimits';
 import LimitsSettings from '../components/budget/LimitsSettings/LimitsSettings';
 import ShoppingList from '../components/budget/ShoppingList/ShoppingList';
@@ -32,8 +32,6 @@ const TABS = [
 export default function BudgetPage() {
   const [tab, setTab] = useState('overview');
   const [date, setDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const [accountId, setAccountId] = useState('all'); // 'all' або id рахунку з API
-  const [accounts, setAccounts] = useState([]);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   const [categories, setCategories] = useState([]);
@@ -53,22 +51,25 @@ export default function BudgetPage() {
   const [monthReload, setMonthReload] = useState(0); // збільшуємо, щоб перезавантажити записи й підсумок
 
   const month = monthKey(date);
+  // Фільтр «All dates»: історія за весь час (без параметра month), підсумок усе одно рахується за вибраний місяць
   const allDates = filters.dates === 'all';
 
+  // Перше завантаження: категорії й підсумок місяця одним запитом (/overview/). Далі, коли категорії вже
+  // є, зміна місяця або оновлення після транзакції запитують лише підсумок. Покупки сюди не входять:
+  // вони завантажуються на своїй вкладці й не затримують Overview.
   useEffect(() => {
     let cancelled = false;
     const withCategories = !categoriesReady.current;
     if (withCategories) setBaseLoading(true);
     setMonthLoading(true);
     const request = withCategories
-      ? getBudgetOverview(month, accountId)
-      : getBudgetSummary(month, accountId).then((sum) => ({ summary: sum }));
+      ? getBudgetOverview(month)
+      : getBudgetSummary(month).then((sum) => ({ summary: sum }));
     request
-      .then(({ categories: cats, accounts: accs, summary: sum }) => {
+      .then(({ categories: cats, summary: sum }) => {
         if (cancelled) return;
         if (cats) {
           setCategories(cats);
-          setAccounts(accs || []);
           categoriesReady.current = true;
         }
         setSummary(sum);
@@ -80,15 +81,16 @@ export default function BudgetPage() {
         setBaseLoading(false);
       });
     return () => { cancelled = true; };
-  }, [month, monthReload, baseKey, accountId]);
+  }, [month, monthReload, baseKey]);
 
   useEffect(() => {
-    const key = `${allDates ? 'all' : month}:${accountId}:${monthReload}`;
+    // Для «All dates» місяць у ключі не потрібен: зміна місяця не перезавантажує всю історію
+    const key = `${allDates ? 'all' : month}:${monthReload}`;
     if (tab !== 'transactions' || recordsLoadedKey.current === key) return undefined;
     let cancelled = false;
     setRecordsLoading(true);
     setRecords([]);
-    getBudgetRecords({ ...(allDates ? {} : { month }), ...accountParams(accountId) })
+    getBudgetRecords(allDates ? {} : { month })
       .then((data) => {
         if (cancelled) return;
         setRecords(data);
@@ -97,7 +99,7 @@ export default function BudgetPage() {
       .catch((e) => !cancelled && setError(e.message))
       .finally(() => !cancelled && setRecordsLoading(false));
     return () => { cancelled = true; };
-  }, [tab, month, monthReload, allDates, accountId]);
+  }, [tab, month, monthReload, allDates]);
 
   useEffect(() => {
     if (tab !== 'shopping' || shoppingLoadedKey.current === baseKey) return undefined;
@@ -210,7 +212,6 @@ export default function BudgetPage() {
           <h1>Budget and Shopping</h1>
           <div className="budget-toolbar">
             <MonthSwitcher date={date} onChange={setDate} />
-            <AccountSelect accounts={accounts} value={accountId} onChange={setAccountId} />
           </div>
         </div>
         <nav className="budget-tabs" aria-label="Budget sections">
@@ -258,12 +259,15 @@ export default function BudgetPage() {
               <div className="budget-grid budget-grid--transactions">
                 <section className="b-card">
                   <h3 className="b-card__title">Add a transaction</h3>
-                  <TransactionForm categories={categories} accounts={accounts} accountId={accountId} onAdd={addRecord} />
+                  <TransactionForm categories={categories} onAdd={addRecord} />
                 </section>
                 <section className="b-card">
                   <div className="b-card__head">
                     <h3 className="b-card__title">Transaction History</h3>
-                    <small>{visibleRecords.length} Transactions</small>
+                    <div className="b-card__tools">
+                      <small>{visibleRecords.length} Transactions</small>
+                      <ExportMenu records={visibleRecords} categories={categories} period={allDates ? 'all' : month} />
+                    </div>
                   </div>
                   <TransactionFilters filters={filters} onChange={setFilters} categories={categories} date={date} />
                   <TransactionList records={visibleRecords} categories={categories} onDelete={removeRecord} />
