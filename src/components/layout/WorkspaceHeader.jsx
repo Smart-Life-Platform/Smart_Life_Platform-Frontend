@@ -15,6 +15,7 @@ const pageNames = {
   '/notifications': 'Notifications',
   '/settings': 'Profile',
   '/settings/security': 'Security & Privacy',
+  '/settings/help': 'Help Center',
   '/ai-assistant': 'AI assistant',
 };
 

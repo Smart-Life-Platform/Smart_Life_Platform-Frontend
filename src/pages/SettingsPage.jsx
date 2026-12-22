@@ -4,6 +4,7 @@ import '../styles/settings-hub.css';
 const tabs = [
   { to: '/settings', label: 'Profile', title: 'Profile', text: 'Manage your personal information and workspace preferences.', end: true },
   { to: '/settings/security', label: 'Security & Privacy', title: 'Security & Privacy', text: 'Manage your password, active devices, and personal data.' },
+  { to: '/settings/help', label: 'Help Center', title: 'Help Center', text: 'Find answers, explore guides, and get help with Avenor.' },
 ];
 
 export default function SettingsPage() {

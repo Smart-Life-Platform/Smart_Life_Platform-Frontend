@@ -13,6 +13,7 @@ import ProfilePage from '../pages/ProfilePage';
 import SecurityPrivacyPage from '../pages/SecurityPrivacyPage';
 import AuthCallbackPage from '../pages/AuthCallbackPage';
 import AssistantGate from '../components/assistant/AssistantGate';
+import HelpCenter from '../components/help/HelpCenter';
 import GoogleCalendarCallbackPage from '../pages/GoogleCalendarCallbackPage';
 import ConnectCalendarPrompt from '../components/integrations/ConnectCalendarPrompt';
 import { TaskProvider } from '../context/TaskContext';
@@ -102,6 +103,7 @@ export default function AppRoutes() {
             <Route path="/settings" element={<SettingsPage />}>
               <Route index element={<ProfilePage />} />
               <Route path="security" element={<SecurityPrivacyPage />} />
+              <Route path="help" element={<HelpCenter />} />
             </Route>
             <Route path="/ai-assistant" element={<AssistantGate />} />
           </Route>
