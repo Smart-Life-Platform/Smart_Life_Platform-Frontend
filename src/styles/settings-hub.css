@@ -1,0 +1,122 @@
+/* Settings & help: tab bar and the Security & Privacy tab. */
+.sh-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  flex-wrap: wrap;
+}
+
+.sh-tab {
+  margin-bottom: -1px;
+  padding: 10px 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-control-text);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sh-tab:hover { color: var(--color-text-primary); }
+
+.sh-tab.active {
+  border-bottom-color: var(--color-brand-primary);
+  color: var(--color-brand-primary);
+  font-weight: 500;
+}
+
+/* The Profile tab is the existing ProfilePage: the hub already draws the page frame and title. */
+.sh-content .pf-page {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.sh-content .pf-inner {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sh-content .pf-title { display: none; }
+
+/* Security & Privacy */
+.sec-stack { display: grid; gap: 16px; }
+
+.sec-list { margin-top: 12px; }
+
+.sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.sec-row-plain { margin-top: 12px; padding-bottom: 0; border-top: 0; }
+
+.sec-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+.sec-icon { display: inline-grid; place-items: center; color: var(--color-control-icon); }
+
+.sec-title { color: var(--color-text-primary); font-size: 14px; font-weight: 600; }
+
+.sec-title-danger { color: var(--color-status-danger-text); }
+
+.sec-meta { margin-top: 2px; color: var(--color-text-muted); font-size: 12px; }
+
+.sec-current {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sec-card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+.sec-button {
+  padding: 9px 16px;
+  border: 1px solid var(--color-control-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sec-button:hover:not(:disabled) { border-color: var(--color-border-brand); }
+.sec-button:disabled { opacity: .5; cursor: not-allowed; }
+
+.sec-button-danger {
+  border-color: var(--color-status-danger);
+  color: var(--color-status-danger-text);
+}
+
+.sec-button-danger:hover:not(:disabled) { background: var(--color-status-danger-surface); }
+
+/* Change password modal */
+.sec-modal-fields { grid-template-columns: 1fr; margin-bottom: 16px; }
+
+.sec-password-input { position: relative; display: flex; }
+.sec-password-input input { width: 100%; padding-right: 64px; }
+
+.sec-show-button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-primary);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .sec-row { flex-direction: column; align-items: flex-start; }
+}

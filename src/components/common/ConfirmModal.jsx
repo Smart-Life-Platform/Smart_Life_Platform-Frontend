@@ -38,7 +38,7 @@ export default function ConfirmModal({
       >
         <div className="modal-heading">
           <div>
-            <p className="eyebrow">{eyebrow}</p>
+            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
             <h2 id="confirm-modal-title">{title}</h2>
           </div>
           <button type="button" className="close-button" aria-label="Close" onClick={onClose} disabled={submitting}>

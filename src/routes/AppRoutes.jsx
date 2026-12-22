@@ -10,11 +10,8 @@ import NotFoundPage from '../pages/NotFoundPage';
 import BudgetPage from '../pages/BudgetPage';
 import SettingsPage from '../pages/SettingsPage';
 import ProfilePage from '../pages/ProfilePage';
+import SecurityPrivacyPage from '../pages/SecurityPrivacyPage';
 import AuthCallbackPage from '../pages/AuthCallbackPage';
-import CalendarsSettingsPage from '../pages/CalendarsSettingsPage';
-import HoursSettingsPage from '../pages/HoursSettingsPage';
-import PreferencesSettingsPage from '../pages/PreferencesSettingsPage';
-import AccountSettingsPage from '../pages/AccountSettingsPage';
 import AssistantGate from '../components/assistant/AssistantGate';
 import GoogleCalendarCallbackPage from '../pages/GoogleCalendarCallbackPage';
 import ConnectCalendarPrompt from '../components/integrations/ConnectCalendarPrompt';
@@ -30,6 +27,13 @@ import OverviewPage from '../pages/OverviewPage';
 function PlannerRoute() {
   const [searchParams] = useSearchParams();
   return searchParams.get('view') === 'calendar' ? <PlannerPage /> : <Navigate to="/kanban" replace />;
+}
+
+/** The profile now lives in Settings & help. The query string is kept because the
+    Google Calendar OAuth redirect comes back to /profile?calendar=connected|error. */
+function ProfileRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/settings${search}`} replace />;
 }
 
 function SiteLayout() {
@@ -92,13 +96,13 @@ export default function AppRoutes() {
             <Route path="/kanban" element={<KanbanPage />} />
             <Route path="/budget" element={<BudgetPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/profile" element={<ProfileRedirect />} />
             <Route path="/statistics" element={<NotFoundPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/settings/calendars" element={<CalendarsSettingsPage />} />
-            <Route path="/settings/hours" element={<HoursSettingsPage />} />
-            <Route path="/settings/preferences" element={<PreferencesSettingsPage />} />
-            <Route path="/settings/account" element={<AccountSettingsPage />} />
+            {/* Settings & help: one page with tabs (Profile, Security & Privacy). */}
+            <Route path="/settings" element={<SettingsPage />}>
+              <Route index element={<ProfilePage />} />
+              <Route path="security" element={<SecurityPrivacyPage />} />
+            </Route>
             <Route path="/ai-assistant" element={<AssistantGate />} />
           </Route>
         </Route>
