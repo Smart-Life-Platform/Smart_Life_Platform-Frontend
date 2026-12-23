@@ -4,10 +4,44 @@
 .task-dialog {
   width: min(100%, 620px);
   max-height: 92vh;
-  overflow: visible;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-subtle) transparent;
   padding: 20px 22px 16px;
   border-radius: 14px;
   background: var(--color-surface);
+}
+
+.task-dialog::-webkit-scrollbar {
+  width: 6px;
+}
+
+.task-dialog::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.task-dialog::-webkit-scrollbar-thumb {
+  background: var(--color-border-subtle);
+  border-radius: 3px;
+}
+
+.task-dialog::-webkit-scrollbar-thumb:hover {
+  background: var(--color-control-muted);
+}
+
+.task-dialog::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.task-dialog-mobile-handle {
+  display: none;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: var(--color-border-subtle);
 }
 
 .task-dialog-head {
@@ -92,6 +126,136 @@
   height: 34px;
 }
 
+.time-field {
+  position: relative;
+  min-width: 0;
+}
+
+.time-field-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 8px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  font-size: 15px;
+  text-align: left;
+}
+
+.time-field-trigger:hover,
+.time-field-trigger[aria-expanded='true'] {
+  border-color: var(--color-accent);
+}
+
+.time-field-trigger.is-placeholder {
+  color: var(--color-secondary);
+}
+
+.time-field-trigger svg {
+  flex: 0 0 auto;
+  color: var(--color-secondary);
+}
+
+.time-field-panel {
+  position: absolute;
+  z-index: 1300;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 240px;
+  padding: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 16px 34px var(--color-shadow);
+}
+
+.time-field-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.time-field-column {
+  min-width: 0;
+}
+
+.time-field-column-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.time-field-options {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-subtle) transparent;
+}
+
+.time-field-option {
+  flex: 0 0 36px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--color-text-primary);
+  background: transparent;
+  font-size: 14px;
+}
+
+.time-field-option:hover {
+  background: var(--color-surface-muted);
+}
+
+.time-field-option.is-selected {
+  color: var(--color-accent);
+  background: var(--color-purple);
+  font-weight: 600;
+}
+
+.time-field-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.time-field-clear,
+.time-field-done {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+}
+
+.time-field-clear {
+  color: var(--color-secondary);
+}
+
+.time-field-clear:hover {
+  color: var(--color-status-danger);
+}
+
+.time-field-done {
+  margin-left: auto;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.time-field-done:hover {
+  background: var(--color-purple);
+}
+
 .task-dialog-foot {
   display: flex;
   align-items: center;
@@ -121,24 +285,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 104px;
-  height: 34px;
+  width: 120px;
+  height: 40px;
   margin: 0;
   padding: 0 14px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
 }
 
 .task-dialog-actions .ghost-button {
-  height: 34px;
+  height: 40px;
   padding: 0 14px;
   border: 1px solid var(--color-border-subtle);
   color: var(--color-secondary);
   background: var(--color-surface);
-  font-size: 11px;
+  font-size: 16px;
 }
 
 .task-dialog-actions .ghost-button:hover {
@@ -449,4 +613,347 @@
   border-radius: 50%;
   background: var(--color-accent);
   flex-shrink: 0;
+}
+
+/* ---------- Repeat section ---------- */
+.repeat-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.repeat-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.repeat-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.repeat-icon {
+  width: 14px;
+  height: 8px;
+}
+
+.repeat-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-graphite);
+}
+
+.repeat-description {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.repeat-toggle {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: #E7E7EC;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.repeat-toggle-on {
+  background: #6558C8;
+}
+
+.repeat-toggle-circle {
+  position: absolute;
+  top: 2.5px;
+  left: 2.5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.repeat-toggle-on .repeat-toggle-circle {
+  transform: translateX(12px);
+}
+
+.repeat-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+
+.repeat-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.repeat-labels-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.repeat-label-half {
+  flex: 1;
+}
+
+.repeat-label {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.repeat-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+  width: 100%;
+}
+
+.repeat-controls-grid .Dropdown {
+  width: 100%;
+}
+
+.repeat-controls-grid .Dropdown .dropdown-trigger {
+  height: 42px;
+  border-radius: 8px;
+}
+
+.repeat-interval {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: 42px;
+}
+
+.repeat-interval-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 220px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.repeat-interval-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.repeat-interval-btn:hover:not(:disabled) {
+  color: var(--color-accent);
+}
+
+.repeat-interval-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.field .repeat-interval-value {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.field .repeat-interval-value:focus {
+  border: 0;
+}
+
+.field .repeat-interval-value::-webkit-inner-spin-button,
+.field .repeat-interval-value::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.repeat-interval-unit {
+  flex: 0 0 auto;
+  font-size: 16px;
+  color: var(--color-secondary);
+}
+
+.repeat-weekdays-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.repeat-weekdays {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.repeat-weekday {
+  width: 52px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-graphite);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.repeat-weekday:hover {
+  border-color: var(--color-accent);
+}
+
+.repeat-weekday-selected {
+  border-color: #6558C8;
+  background: #6558C8;
+  color: white;
+}
+
+:root[data-theme='dark'] .repeat-toggle {
+  background: var(--color-toggle-off);
+}
+
+:root[data-theme='dark'] .repeat-title {
+  color: var(--color-graphite);
+}
+
+:root[data-theme='dark'] .repeat-interval-btn {
+  background: var(--color-surface);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-primary);
+}
+
+:root[data-theme='dark'] .repeat-weekday {
+  background: var(--color-surface);
+  border-color: var(--color-border-subtle);
+  color: var(--color-graphite);
+}
+
+/* ---------- Responsive / mobile/tablet ---------- */
+@media (max-width: 768px) {
+  .task-dialog-mobile-handle {
+    display: block;
+  }
+
+  .task-dialog {
+    width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+    padding: 16px;
+  }
+
+  .field-grid {
+    grid-template-columns: 1fr;
+    gap: 12px 0;
+  }
+
+  .field-inline {
+    grid-template-columns: 1fr 100px;
+  }
+
+  .task-dialog-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .task-dialog-foot p {
+    text-align: center;
+  }
+
+  .task-dialog-actions {
+    justify-content: stretch;
+  }
+
+  .task-dialog-actions .ghost-button,
+  .task-dialog-actions .primary-button {
+    flex: 1;
+    width: auto;
+  }
+
+  .repeat-section {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .repeat-option-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .repeat-labels-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .repeat-label-half {
+    flex: none;
+  }
+
+  .repeat-controls-grid {
+    grid-template-columns: 1fr;
+    gap: 12px 0;
+  }
+
+  .repeat-weekdays {
+    gap: 4px;
+  }
+
+  .repeat-weekday {
+    width: 48px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .field-inline {
+    grid-template-columns: 1fr;
+  }
+
+  .time-input {
+    height: 34px;
+  }
 }

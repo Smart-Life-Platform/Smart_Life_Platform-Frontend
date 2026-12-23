@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { deleteTask as deleteTaskRequest, getOverdueTasks, getTasks, getTasksByDay, getTasksByMonth, getTasksByWeek, createTask as createTaskRequest, updateTask as updateTaskRequest, setTaskStatus as setTaskStatusRequest } from '../api/tasksApi';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { deleteTask as deleteTaskRequest, getOverdueTasks, getTasks, getTasksByDay, getTasksByMonth, getTasksByWeek, createTask as createTaskRequest, updateTask as updateTaskRequest, setTaskStatus as setTaskStatusRequest, TASK_FIELDS } from '../api/tasksApi';
 import { createBoard, getBoardMembers, getBoards, updateBoard } from '../api/boardsApi';
 import { createCategory, getCategories } from '../api/categoriesApi';
 import { createBoardStatus, deleteBoardStatus, getAllBoardStatuses, invalidateBoardStatuses, updateBoardStatus, saveBoardStatusesOrder } from '../api/boardStatusesApi';
 import { getPriorities } from '../api/prioritiesApi';
+import { statusIsCompleted } from '../utils/taskStatus';
 import {
   setStoredTaskBoard,
   removeStoredTaskBoard,
@@ -31,6 +32,13 @@ const boardIdOf = (item) => {
 const byPosition = (first, second) =>
   Number(first.position ?? first.order ?? 0) - Number(second.position ?? second.order ?? 0);
 
+/** Task fields that may be patched optimistically before the server answers. */
+const OPTIMISTIC_TASK_FIELDS = [
+  'title', 'description', 'start_date', 'due_date', 'due_time', 'priority',
+  'position', 'status_id', 'category_id', 'assignee_id', 'is_completed',
+  'board', 'board_id',
+];
+
 export function TaskProvider({ children }) {
   const [tasks, setTasks] = useState([]);
   const [overdueTasks, setOverdueTasks] = useState([]);
@@ -49,6 +57,16 @@ export function TaskProvider({ children }) {
   const [calendarTasks, setCalendarTasks] = useState([]);
   const taskRequestId = useRef(0);
   const calendarRequestId = useRef(0);
+  // Mirrors of the task lists so optimistic updates can snapshot and restore the
+  // exact previous object without depending on the render-time closure.
+  const tasksRef = useRef(tasks);
+  const calendarTasksRef = useRef(calendarTasks);
+  const overdueTasksRef = useRef(overdueTasks);
+  useEffect(() => {
+    tasksRef.current = tasks;
+    calendarTasksRef.current = calendarTasks;
+    overdueTasksRef.current = overdueTasks;
+  }, [tasks, calendarTasks, overdueTasks]);
 
   const activeBoardId = activeBoard?.id;
   const defaultBoardId = boards[0]?.id;
@@ -86,7 +104,7 @@ export function TaskProvider({ children }) {
   const loadCalendarTasks = useCallback(async (view, date) => {
     const requestId = ++calendarRequestId.current;
     setCalendarTasks([]);
-    const params = { ...(activeBoardId ? { board: activeBoardId } : {}), date };
+    const params = { ...(activeBoardId ? { board: activeBoardId } : {}), fields: TASK_FIELDS.calendar, date };
     const request = view === 'month' ? getTasksByMonth : view === 'week' ? getTasksByWeek : getTasksByDay;
     const data = await request(params);
     if (requestId === calendarRequestId.current) setCalendarTasks(taskList(data));
@@ -291,6 +309,43 @@ export function TaskProvider({ children }) {
     return board;
   }, []);
 
+  /**
+   * Applies `patch` to every task list immediately, awaits `request`, and puts
+   * the previous task objects back if the request fails. The UI never waits on
+   * the network for status / field changes.
+   */
+  const optimisticTaskUpdate = useCallback(async (id, patch, request) => {
+    const snapshot = {};
+    [
+      ['tasks', tasksRef],
+      ['calendar', calendarTasksRef],
+      ['overdue', overdueTasksRef],
+    ].forEach(([key, ref]) => {
+      const found = ref.current.find((item) => item.id === id);
+      if (found) snapshot[key] = found;
+    });
+
+    const apply = (list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item));
+    setTasks(apply);
+    setCalendarTasks(apply);
+    setOverdueTasks(apply);
+
+    try {
+      return await request();
+    } catch (error) {
+      const restore = (list, key) => {
+        const previous = snapshot[key];
+        return previous
+          ? list.map((item) => (item.id === id ? { ...item, ...previous } : item))
+          : list;
+      };
+      setTasks((current) => restore(current, 'tasks'));
+      setCalendarTasks((current) => restore(current, 'calendar'));
+      setOverdueTasks((current) => restore(current, 'overdue'));
+      throw error;
+    }
+  }, []);
+
   const createTask = useCallback(async (payload) => {
     const boardId = activeBoard?.id;
     const taskPayload = {
@@ -314,12 +369,31 @@ export function TaskProvider({ children }) {
   }, [activeBoard]);
 
   const updateTask = useCallback(async (id, payload) => {
-    const currentTask = tasks.find((item) => item.id === id);
+    const currentTask = tasksRef.current.find((item) => item.id === id)
+      ?? tasks.find((item) => item.id === id);
     const boardId = currentTask?.board_id ?? currentTask?.board ?? activeBoard?.id;
-    const task = await updateTaskRequest(id, {
-      ...(boardId ? { board: boardId, board_id: boardId } : {}),
-      ...payload,
+
+    // Optimistic patch: mirror the editable fields locally right away. A nested
+    // `status`/`assignee` object left over from the server would shadow the new
+    // ids, so it is cleared and rebuilt from the response below.
+    const patch = {};
+    OPTIMISTIC_TASK_FIELDS.forEach((field) => {
+      if (field in payload) patch[field] = payload[field];
     });
+    if ('status_id' in payload) {
+      patch.status = null;
+      const nextStatus = allStatuses.find((item) => String(item.id) === String(payload.status_id));
+      if (nextStatus?.name) patch.status_name = nextStatus.name;
+    }
+    if ('category_id' in payload) patch.category = null;
+    if ('assignee_id' in payload) patch.assignee = null;
+
+    const task = await optimisticTaskUpdate(id, patch, () =>
+      updateTaskRequest(id, {
+        ...(boardId ? { board: boardId, board_id: boardId } : {}),
+        ...payload,
+      })
+    );
     const updatedTask = {
       ...(boardId ? { board: boardId, board_id: boardId } : {}),
       ...task,
@@ -338,22 +412,49 @@ export function TaskProvider({ children }) {
       console.error('Unable to refresh overdue tasks:', error);
     });
     return updatedTask;
-  }, [activeBoard, tasks]);
+  }, [activeBoard, tasks, allStatuses, optimisticTaskUpdate]);
 
   const setTaskStatus = useCallback(async (id, statusOrName, statusId, isCompleted) => {
     const statusName = typeof statusOrName === 'string' ? statusOrName : statusOrName?.name;
     const resolvedStatusId = statusId ?? (typeof statusOrName === 'object' ? statusOrName?.id : undefined);
 
-    let task;
-    try {
-      task = await setTaskStatusRequest(id, statusName, resolvedStatusId, isCompleted);
-    } catch (setStatusError) {
-      if (resolvedStatusId !== undefined) {
-        task = await updateTaskRequest(id, { status_id: resolvedStatusId });
-      } else {
-        throw setStatusError;
+    const patch = {};
+    if (resolvedStatusId !== undefined && resolvedStatusId !== null) {
+      patch.status_id = resolvedStatusId;
+      patch.status = null;
+      const nextStatus = allStatuses.find((item) => String(item.id) === String(resolvedStatusId));
+      patch.status_name = nextStatus?.name || statusName || undefined;
+    } else if (statusName) {
+      patch.status_name = statusName;
+    }
+    if (typeof isCompleted === 'boolean') {
+      patch.is_completed = isCompleted;
+      // Resolve the board status matching the requested completion state so the
+      // card moves visually even before the server responds.
+      const currentTask = [...tasksRef.current, ...calendarTasksRef.current, ...overdueTasksRef.current]
+        .find((item) => item.id === id);
+      const taskBoardId = currentTask?.board_id ?? currentTask?.board;
+      const target = allStatuses.find((item) =>
+        statusIsCompleted(item) === isCompleted
+        && (!taskBoardId || statusBelongsToBoard(item, taskBoardId, boards[0]?.id))
+      ) || allStatuses.find((item) => statusIsCompleted(item) === isCompleted);
+      if (target) {
+        patch.status_id = target.id;
+        patch.status = null;
+        patch.status_name = target.name;
       }
     }
+
+    const task = await optimisticTaskUpdate(id, patch, async () => {
+      try {
+        return await setTaskStatusRequest(id, statusName, resolvedStatusId, isCompleted);
+      } catch (setStatusError) {
+        if (resolvedStatusId !== undefined) {
+          return await updateTaskRequest(id, { status_id: resolvedStatusId });
+        }
+        throw setStatusError;
+      }
+    });
 
     const updatedTaskPatch = {
       ...task,
@@ -364,15 +465,44 @@ export function TaskProvider({ children }) {
     setTasks((current) => current.map((item) => (item.id === id ? { ...item, ...updatedTaskPatch } : item)));
     setCalendarTasks((current) => current.map((item) => (item.id === id ? { ...item, ...updatedTaskPatch } : item)));
     return updatedTaskPatch;
-  }, []);
+  }, [allStatuses, boards, optimisticTaskUpdate]);
 
   const deleteTask = useCallback(async (id) => {
-    await deleteTaskRequest(id);
+    // Optimistic removal: remember where each copy lived so a failure can put
+    // it back at the same position.
+    const snapshot = {};
+    [
+      ['tasks', tasksRef, setTasks],
+      ['calendar', calendarTasksRef, setCalendarTasks],
+      ['overdue', overdueTasksRef, setOverdueTasks],
+    ].forEach(([key, ref]) => {
+      const index = ref.current.findIndex((item) => item.id === id);
+      if (index >= 0) snapshot[key] = { item: ref.current[index], index };
+    });
+    const remove = (list) => list.filter((item) => item.id !== id);
+    setTasks(remove);
+    setCalendarTasks(remove);
+    setOverdueTasks(remove);
+
+    try {
+      await deleteTaskRequest(id);
+    } catch (error) {
+      const restore = (list, key) => {
+        const entry = snapshot[key];
+        if (!entry) return list;
+        const next = [...list];
+        next.splice(Math.min(entry.index, next.length), 0, entry.item);
+        return next;
+      };
+      setTasks((current) => restore(current, 'tasks'));
+      setCalendarTasks((current) => restore(current, 'calendar'));
+      setOverdueTasks((current) => restore(current, 'overdue'));
+      throw error;
+    }
+
     removeStoredTaskBoard(id);
-    setTasks((current) => current.filter((item) => item.id !== id));
-    setCalendarTasks((current) => current.filter((item) => item.id !== id));
-    getOverdueTasks().then((data) => setOverdueTasks(taskList(data))).catch((error) => {
-      console.error('Unable to refresh overdue tasks:', error);
+    getOverdueTasks().then((data) => setOverdueTasks(taskList(data))).catch((refreshError) => {
+      console.error('Unable to refresh overdue tasks:', refreshError);
     });
   }, []);
 

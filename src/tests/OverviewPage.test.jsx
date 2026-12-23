@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import OverviewPage from '../pages/OverviewPage';
 import { getEvents } from '../api/eventsApi';
 import { getAllBoardStatuses } from '../api/boardStatusesApi';
 import { getBudgetSummary } from '../api/budgetApi';
 import { useTaskContext } from '../context/TaskContext';
+import { getOverview } from '../api/overviewApi';
 
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: { user_metadata: { name: 'Alex' } } }),
@@ -22,6 +23,11 @@ jest.mock('../api/eventsApi', () => ({
   createReminder: jest.fn(),
 }));
 jest.mock('../api/budgetApi', () => ({ getBudgetSummary: jest.fn() }));
+jest.mock('../api/overviewApi', () => ({ getOverview: jest.fn() }));
+jest.mock('../api/tasksApi', () => ({
+  TASK_FIELDS: { card: 'card', calendar: 'calendar', overview: 'overview' },
+}));
+jest.mock('../api/recurringApi', () => ({ syncRecurringRule: jest.fn() }));
 
 const today = () => {
   const date = new Date();
@@ -80,6 +86,9 @@ beforeEach(() => {
   }]);
   getBudgetSummary.mockResolvedValue({ income: 26500, expense: 10570, balance: 15930 });
   getAllBoardStatuses.mockResolvedValue([]);
+  // The overview endpoint is not implemented on the test backend — the page
+  // must fall back to the classic task loaders.
+  getOverview.mockRejectedValue(new Error('overview unavailable'));
 });
 
 function renderOverview() {
@@ -121,4 +130,35 @@ test('new task modal identifies the active board', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
 
   expect(await screen.findByText('Board · Personal board')).toBeInTheDocument();
+});
+
+test('an empty board does not trigger background retries after loading succeeds', async () => {
+  jest.useFakeTimers();
+  const empty = { ...context, tasks: [], overdueTasks: [], calendarTasks: [] };
+  useTaskContext.mockReturnValue(empty);
+  const view = renderOverview();
+  try {
+    await act(async () => {});
+    expect(context.loadTasks).toHaveBeenCalledTimes(1);
+    expect(context.loadCalendarTasks).toHaveBeenCalledTimes(1);
+    await act(async () => { jest.advanceTimersByTime(10000); });
+    expect(context.loadTasks).toHaveBeenCalledTimes(1);
+    expect(context.loadCalendarTasks).toHaveBeenCalledTimes(1);
+
+    // A provider loading cycle must not restart automatic polling.
+    useTaskContext.mockReturnValue({ ...empty, loading: true });
+    view.rerender(<MemoryRouter><OverviewPage /></MemoryRouter>);
+    useTaskContext.mockReturnValue({ ...empty, loading: false });
+    view.rerender(<MemoryRouter><OverviewPage /></MemoryRouter>);
+    await act(async () => { jest.advanceTimersByTime(10000); });
+    expect(context.loadTasks).toHaveBeenCalledTimes(1);
+    expect(context.loadCalendarTasks).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh summary' }));
+    await act(async () => {});
+    expect(context.loadTasks).toHaveBeenCalledTimes(2);
+    expect(context.loadCalendarTasks).toHaveBeenCalledTimes(2);
+  } finally {
+    view.unmount();
+    jest.useRealTimers();
+  }
 });

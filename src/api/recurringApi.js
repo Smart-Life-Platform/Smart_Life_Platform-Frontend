@@ -21,3 +21,33 @@ export const updateRecurringRule = async (id, payload) =>
 export const deleteRecurringRule = async (id) => {
   await apiClient.delete(`/tasks/recurring-rules/${id}/`);
 };
+
+/**
+ * Creates, updates or removes the recurring rule attached to a task.
+ * `rule` is null/undefined → any existing rule is deleted (repeat turned off).
+ * Rule shape: { recurrence_type, interval_value, weekdays?, start_date }.
+ */
+export const syncRecurringRule = async (taskId, rule) => {
+  if (!taskId) return;
+  const rules = await getRecurringRules(taskId).catch(() => []);
+  const existing = rules[0];
+
+  if (!rule) {
+    if (existing?.id) await deleteRecurringRule(existing.id);
+    return;
+  }
+
+  const payload = {
+    task: taskId,
+    recurrence_type: rule.recurrence_type,
+    interval_value: rule.interval_value || 1,
+    start_date: rule.start_date,
+    ...(rule.weekdays ? { weekdays: rule.weekdays } : {}),
+  };
+
+  if (existing?.id) {
+    await updateRecurringRule(existing.id, payload);
+  } else {
+    await createRecurringRule(payload);
+  }
+};

@@ -33,6 +33,10 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
+    // Keep the status available to callers implementing endpoint fallbacks.
+    const reject = (message) => Promise.reject(Object.assign(
+      new Error(message), status == null ? {} : { status },
+    ));
     const requestPath = error.config?.url?.split('?')[0].replace(/\/+$/, '');
     const isLoginRequest = requestPath?.endsWith('/auth/users/login');
     const backendMessage = messageFromPayload(error.response?.data);
@@ -41,7 +45,7 @@ apiClient.interceptors.response.use(
       isLoginRequest
       && (status === 401 || backendMessage.toLowerCase() === 'invalid login credentials')
     ) {
-      return Promise.reject(new Error('Login failed'));
+      return reject('Login failed');
     }
 
     if (status === 401) {
@@ -49,10 +53,10 @@ apiClient.interceptors.response.use(
         window.localStorage.removeItem(AUTH_STORAGE_KEY);
         if (window.location.pathname !== '/login') window.location.replace('/login');
       });
-      return Promise.reject(new Error(localeMessage('sessionExpired')));
+      return reject(localeMessage('sessionExpired'));
     }
-    if (status === 403) return Promise.reject(new Error(localeMessage('insufficientRights')));
-    if (error.response) return Promise.reject(new Error(backendMessage || localeMessage('serverRejected')));
-    return Promise.reject(new Error(localeMessage('apiUnavailable')));
+    if (status === 403) return reject(localeMessage('insufficientRights'));
+    if (error.response) return reject(backendMessage || localeMessage('serverRejected'));
+    return reject(localeMessage('apiUnavailable'));
   }
 );

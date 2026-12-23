@@ -29,3 +29,11 @@ export const sendMessage = async ({ message, conversationId }) => {
   const response = await apiClient.post(`${BASE}/chat/`, payload, { timeout: CHAT_TIMEOUT_MS });
   return response.data;
 };
+
+/**
+ * `GET /api/assistant/context/` — cheap aggregated snapshot (today/overdue/week
+ * tasks, upcoming events, budget) for the brief and insights rail, so the page
+ * does not have to download every task. See Need_api.md section 4.
+ */
+export const getAssistantContext = async () =>
+  (await apiClient.get(`${BASE}/context/`)).data;

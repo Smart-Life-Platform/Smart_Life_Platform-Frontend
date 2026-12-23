@@ -9,6 +9,7 @@ import { getPriorities } from '../api/prioritiesApi';
 jest.mock('../api/tasksApi', () => ({
   createTask: jest.fn(), getTasksByDay: jest.fn(), getTasks: jest.fn(),
   getOverdueTasks: jest.fn(),
+  TASK_FIELDS: { card: 'card', calendar: 'calendar', overview: 'overview' },
 }));
 jest.mock('../api/categoriesApi', () => ({ getCategories: jest.fn() }));
 jest.mock('../api/statusesApi', () => ({ getStatuses: jest.fn() }));

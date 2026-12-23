@@ -11,6 +11,7 @@ import AssistantDialog from '../components/assistant/AssistantDialog';
 import AssistantHistoryDrawer from '../components/assistant/AssistantHistoryDrawer';
 import AssistantInsights from '../components/assistant/AssistantInsights';
 import useAssistantBrief from '../hooks/useAssistantBrief';
+import { TASK_FIELDS } from '../api/tasksApi';
 import {
   clearConversation,
   deleteConversation,
@@ -100,10 +101,10 @@ export default function AssistantPage() {
     if (!action) return;
     if (action.includes('board')) {
       loadMetadata().catch(() => {});
-      loadTasks().catch(() => {});
+      loadTasks({ fields: TASK_FIELDS.card }).catch(() => {});
       return;
     }
-    if (action.includes('task')) loadTasks().catch(() => {});
+    if (action.includes('task')) loadTasks({ fields: TASK_FIELDS.card }).catch(() => {});
   }, [loadMetadata, loadTasks]);
 
   const openConversation = useCallback(async (id) => {

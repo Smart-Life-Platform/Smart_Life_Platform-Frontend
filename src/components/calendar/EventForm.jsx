@@ -3,6 +3,7 @@ import { UilTimes } from '@iconscout/react-unicons';
 import Dropdown from '../common/Dropdown';
 import MultiSelect from '../common/MultiSelect';
 import DateField from '../common/DateField';
+import TimeField from '../common/TimeField';
 
 const REMINDERS = [
   { value: 'at_time', label: 'At start time' },
@@ -124,11 +125,11 @@ export default function EventForm({ date, event, categories = [], onClose, onSub
 
           <div className="field">
             <span className="field-label">Start time <span className="field-hint">(optional)</span></span>
-            <input className="time-input" type="time" value={form.start_time} onChange={(event) => setField('start_time', event.target.value)} aria-label="Start time" />
+            <TimeField value={form.start_time} onChange={(value) => setField('start_time', value)} ariaLabel="Start time" clearable />
           </div>
           <div className="field">
             <span className="field-label">End time <span className="field-hint">(optional)</span></span>
-            <input className="time-input" type="time" value={form.end_time} onChange={(event) => setField('end_time', event.target.value)} aria-label="End time" />
+            <TimeField value={form.end_time} onChange={(value) => setField('end_time', value)} ariaLabel="End time" clearable />
           </div>
 
           <div className="field">
