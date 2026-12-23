@@ -13,8 +13,9 @@ const pageNames = {
   '/planner': 'Calendar',
   '/budget': 'Budget',
   '/notifications': 'Notifications',
-  '/profile': 'Profile',
-  '/settings': 'Settings',
+  '/settings': 'Profile',
+  '/settings/security': 'Security & Privacy',
+  '/settings/help': 'Help Center',
   '/ai-assistant': 'AI assistant',
 };
 
