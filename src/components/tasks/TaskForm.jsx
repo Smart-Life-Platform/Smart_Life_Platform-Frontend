@@ -3,6 +3,7 @@ import { UilPlus, UilTimes, UilCheckSquare, UilSquareFull } from '@iconscout/rea
 import Dropdown from '../common/Dropdown';
 import MultiSelect from '../common/MultiSelect';
 import DateField from '../common/DateField';
+import TimeField from '../common/TimeField';
 import { priorityName } from '../../utils/priority';
 import { getSubtasks, updateSubtask, deleteSubtask } from '../../api/subtasksApi';
 import { getRecurringRules } from '../../api/recurringApi';
@@ -282,13 +283,7 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
             <span className="field-label">Due date</span>
             <div className="field-inline">
               <DateField value={form.due_date} onChange={(value) => setField('due_date', value)} />
-              <input
-                className="time-input"
-                type="time"
-                value={form.due_time}
-                onChange={(event) => setField('due_time', event.target.value)}
-                aria-label="Due time"
-              />
+              <TimeField value={form.due_time} onChange={(value) => setField('due_time', value)} ariaLabel="Due time" />
             </div>
           </div>
 
@@ -343,27 +338,40 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
                 />
                 <div className="repeat-interval">
                   <div className="repeat-interval-controls">
+                    <input
+                      type="number"
+                      className="repeat-interval-value"
+                      aria-label="Repeat interval"
+                      min="1"
+                      step="1"
+                      value={repeatInterval}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (Number.isInteger(value) && value >= 1) setRepeatInterval(value);
+                      }}
+                    />
                     <button
                       type="button"
                       className="repeat-interval-btn"
+                      aria-label="Decrease repeat interval"
                       onClick={() => setRepeatInterval(Math.max(1, repeatInterval - 1))}
                       disabled={repeatInterval <= 1}
                     >
                       −
                     </button>
-                    <span className="repeat-interval-value">{repeatInterval}</span>
-                    <span className="repeat-interval-unit">
-                      {repeatType === 'daily' ? 'day' : repeatType === 'weekly' ? 'week' : 'month'}
-                      {repeatInterval > 1 ? 's' : ''}
-                    </span>
                     <button
                       type="button"
                       className="repeat-interval-btn"
+                      aria-label="Increase repeat interval"
                       onClick={() => setRepeatInterval(repeatInterval + 1)}
                     >
                       +
                     </button>
                   </div>
+                  <span className="repeat-interval-unit">
+                    {repeatType === 'daily' ? 'day' : repeatType === 'weekly' ? 'week' : 'month'}
+                    {repeatInterval > 1 ? 's' : ''}
+                  </span>
                 </div>
               </div>
               {repeatType === 'weekly' && (
