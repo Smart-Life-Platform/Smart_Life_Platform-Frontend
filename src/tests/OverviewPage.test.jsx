@@ -5,6 +5,7 @@ import { getEvents } from '../api/eventsApi';
 import { getAllBoardStatuses } from '../api/boardStatusesApi';
 import { getBudgetSummary } from '../api/budgetApi';
 import { useTaskContext } from '../context/TaskContext';
+import { getOverview } from '../api/overviewApi';
 
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: { user_metadata: { name: 'Alex' } } }),
@@ -22,6 +23,11 @@ jest.mock('../api/eventsApi', () => ({
   createReminder: jest.fn(),
 }));
 jest.mock('../api/budgetApi', () => ({ getBudgetSummary: jest.fn() }));
+jest.mock('../api/overviewApi', () => ({ getOverview: jest.fn() }));
+jest.mock('../api/tasksApi', () => ({
+  TASK_FIELDS: { card: 'card', calendar: 'calendar', overview: 'overview' },
+}));
+jest.mock('../api/recurringApi', () => ({ syncRecurringRule: jest.fn() }));
 
 const today = () => {
   const date = new Date();
@@ -80,6 +86,9 @@ beforeEach(() => {
   }]);
   getBudgetSummary.mockResolvedValue({ income: 26500, expense: 10570, balance: 15930 });
   getAllBoardStatuses.mockResolvedValue([]);
+  // The overview endpoint is not implemented on the test backend — the page
+  // must fall back to the classic task loaders.
+  getOverview.mockRejectedValue(new Error('overview unavailable'));
 });
 
 function renderOverview() {

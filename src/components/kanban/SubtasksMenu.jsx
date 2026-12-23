@@ -15,7 +15,11 @@ export default function SubtasksMenu({
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
-  const [toggling, setToggling] = useState(new Set());
+  // Mirror of `subtasks` for async callbacks that must see the latest list.
+  const subtasksRef = useRef(subtasks);
+  useEffect(() => {
+    subtasksRef.current = subtasks;
+  }, [subtasks]);
 
   const load = useCallback(async () => {
     if (!task.id) return;
@@ -54,37 +58,32 @@ export default function SubtasksMenu({
     };
   }, [onClose]);
 
-  const toggle = async (subtask) => {
+  const toggle = (subtask) => {
     const id = subtask.id;
-    if (toggling.has(id)) return;
-    const next = !subtask.is_done;
+    const previous = subtask.is_done;
+    const next = !previous;
 
-    // Optimistic local update
-    const updated = subtasks.map((s) => (s.id === id ? { ...s, is_done: next } : s));
-    setSubtasks(updated);
-    setToggling((curr) => new Set([...curr, id]));
-    onSubtaskToggled?.(task.id, updated);
+    // Instant optimistic flip — no waiting state; the request runs in the
+    // background and a failure silently restores the previous value.
+    setSubtasks((current) => {
+      const updated = current.map((s) => (s.id === id ? { ...s, is_done: next } : s));
+      onSubtaskToggled?.(task.id, updated);
+      return updated;
+    });
 
-    try {
-      await updateSubtask(id, { is_done: next });
-
-      // Check if all subtasks are now complete
-      const allComplete = updated.every((s) => s.is_done ?? s.completed ?? s.is_completed ?? s.done);
-      if (allComplete && updated.length > 0) {
-        onAllSubtasksComplete?.(task.id);
-      }
-    } catch {
-      // Revert on error
-      const reverted = subtasks.map((s) => (s.id === id ? { ...s, is_done: !next } : s));
-      setSubtasks(reverted);
-      onSubtaskToggled?.(task.id, reverted);
-    } finally {
-      setToggling((curr) => {
-        const nextSet = new Set(curr);
-        nextSet.delete(id);
-        return nextSet;
+    updateSubtask(id, { is_done: next })
+      .then(() => {
+        const latest = subtasksRef.current;
+        const allComplete = latest.length > 0 && latest.every((s) => s.is_done ?? s.completed ?? s.is_completed ?? s.done);
+        if (allComplete) onAllSubtasksComplete?.(task.id);
+      })
+      .catch(() => {
+        setSubtasks((current) => {
+          const reverted = current.map((s) => (s.id === id ? { ...s, is_done: previous } : s));
+          onSubtaskToggled?.(task.id, reverted);
+          return reverted;
+        });
       });
-    }
   };
 
   const addItem = async () => {
@@ -162,7 +161,6 @@ export default function SubtasksMenu({
         <ul className="subtasks-popup-list">
           {subtasks.map((subtask) => {
             const isDone = Boolean(subtask.is_done ?? subtask.completed ?? subtask.done);
-            const isToggling = toggling.has(subtask.id);
             return (
               <li
                 key={subtask.id}
@@ -172,13 +170,10 @@ export default function SubtasksMenu({
                   type="button"
                   className="subtasks-popup-checkbox"
                   onClick={() => toggle(subtask)}
-                  disabled={isToggling}
-                  title={isToggling ? 'Saving changes…' : isDone ? 'Mark as incomplete' : 'Mark as complete'}
+                  title={isDone ? 'Mark as incomplete' : 'Mark as complete'}
                   aria-label={isDone ? 'Mark as incomplete' : 'Mark as complete'}
                 >
-                  {isToggling ? (
-                    <span className="subtask-spinner" aria-hidden="true" />
-                  ) : isDone ? (
+                  {isDone ? (
                     <UilCheckSquare size="16" />
                   ) : (
                     <UilSquareFull size="16" />

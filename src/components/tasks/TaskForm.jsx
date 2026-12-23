@@ -5,6 +5,8 @@ import MultiSelect from '../common/MultiSelect';
 import DateField from '../common/DateField';
 import { priorityName } from '../../utils/priority';
 import { getSubtasks, updateSubtask, deleteSubtask } from '../../api/subtasksApi';
+import { getRecurringRules } from '../../api/recurringApi';
+import repeatIcon from '../../assets/icons/repeat.svg';
 
 const relationId = (value) => {
   if (Array.isArray(value)) return relationId(value[0]);
@@ -47,6 +49,22 @@ const REMINDERS = [
   { value: '1d', label: '1 day before' },
 ];
 
+const RECURRENCE_TYPES = [
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'monthly', label: 'Every month' },
+];
+
+const WEEKDAYS = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 7, label: 'Sun' },
+];
+
 export default function TaskForm({ date, task, statuses = [], categories = [], assignees = [], boardName, onClose, onSubmit }) {
   const [form, setForm] = useState({
     title: task?.title || '',
@@ -59,6 +77,11 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
     assignee_id: assigneeKey(taskAssignee(task)),
     reminders: Array.isArray(task?.reminders) ? task.reminders : ['15m'],
   });
+
+  const [repeatEnabled, setRepeatEnabled] = useState(false);
+  const [repeatType, setRepeatType] = useState('weekly');
+  const [repeatInterval, setRepeatInterval] = useState(1);
+  const [repeatWeekdays, setRepeatWeekdays] = useState([1, 2, 3, 4, 5]);
 
   // Existing saved subtasks (edit mode) — stored with {id, title, is_done}
   const [existingSubtasks, setExistingSubtasks] = useState([]);
@@ -101,6 +124,25 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
       loadExisting();
     }
   }, [isEditing, loadExisting, taskSubtasks]);
+
+  // Prefill the repeat section from the task's existing recurring rule (edit mode).
+  useEffect(() => {
+    if (!task?.id) return;
+    let cancelled = false;
+    getRecurringRules(task.id)
+      .then((rules) => {
+        const rule = rules?.[0];
+        if (cancelled || !rule) return;
+        setRepeatEnabled(true);
+        if (rule.recurrence_type) setRepeatType(rule.recurrence_type);
+        if (rule.interval_value) setRepeatInterval(rule.interval_value);
+        if (Array.isArray(rule.weekdays) && rule.weekdays.length) {
+          setRepeatWeekdays(rule.weekdays);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [task?.id]);
 
   function setField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -160,14 +202,27 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
     setSubmitting(true);
     try {
       // Only pass NEW (unsaved) subtask titles — existing ones are already saved/updated
-      await onSubmit({
+      const submitData = {
         ...form,
         title: form.title.trim(),
         assignee_id: form.assignee_id === '' ? null : form.assignee_id,
         category_id: form.category_id === '' ? null : form.category_id,
         due_date: form.due_date || null,
         subtasks: newSubtasks,
-      });
+      };
+
+      // Recurring rules live on their own endpoint — pages sync them after the
+      // task is saved. null means "no repetition" (removes an existing rule).
+      submitData.recurrence_rule = repeatEnabled
+        ? {
+            recurrence_type: repeatType,
+            interval_value: repeatInterval,
+            weekdays: repeatType === 'weekly' ? repeatWeekdays : undefined,
+            start_date: form.due_date || new Date().toISOString().split('T')[0],
+          }
+        : null;
+
+      await onSubmit(submitData);
     } catch (submitError) {
       setError(submitError.message);
     } finally {
@@ -189,6 +244,7 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <form className="task-modal task-dialog" onSubmit={submit}>
+        <div className="task-dialog-mobile-handle" aria-hidden="true" />
         <header className="task-dialog-head">
           <div>
             <h2>{isEditing ? 'Edit task' : 'Create new task'}</h2>
@@ -249,6 +305,92 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
             <span className="field-label">Reminders <span className="field-hint">(optional)</span></span>
             <MultiSelect value={form.reminders} options={REMINDERS} onChange={(value) => setField('reminders', value)} ariaLabel="Reminders" placeholder="Add reminders" />
           </div>
+
+          <div className="field repeat-section" style={{ gridColumn: '1 / -1' }}>
+            <div className="repeat-header">
+              <div className="repeat-title-row">
+                <img src={repeatIcon} alt="" className="repeat-icon" />
+                <span className="repeat-title">Repeat task</span>
+              </div>
+              <span className="repeat-description">Set up automatic repetition for this task</span>
+            </div>
+            <button
+              type="button"
+              className={`repeat-toggle ${repeatEnabled ? 'repeat-toggle-on' : ''}`}
+              onClick={() => setRepeatEnabled(!repeatEnabled)}
+              aria-label={repeatEnabled ? 'Disable repeat' : 'Enable repeat'}
+            >
+              <span className="repeat-toggle-circle" />
+            </button>
+          </div>
+
+          {repeatEnabled && (
+            <div className="field repeat-options" style={{ gridColumn: '1 / -1' }}>
+              <div className="repeat-labels-row">
+                <div className="repeat-label-half">
+                  <span className="repeat-label">Repeat</span>
+                </div>
+                <div className="repeat-label-half">
+                  <span className="repeat-label">Repeat every</span>
+                </div>
+              </div>
+              <div className="field-grid repeat-controls-grid">
+                <Dropdown
+                  value={repeatType}
+                  options={RECURRENCE_TYPES}
+                  onChange={setRepeatType}
+                  ariaLabel="Repeat type"
+                />
+                <div className="repeat-interval">
+                  <div className="repeat-interval-controls">
+                    <button
+                      type="button"
+                      className="repeat-interval-btn"
+                      onClick={() => setRepeatInterval(Math.max(1, repeatInterval - 1))}
+                      disabled={repeatInterval <= 1}
+                    >
+                      −
+                    </button>
+                    <span className="repeat-interval-value">{repeatInterval}</span>
+                    <span className="repeat-interval-unit">
+                      {repeatType === 'daily' ? 'day' : repeatType === 'weekly' ? 'week' : 'month'}
+                      {repeatInterval > 1 ? 's' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="repeat-interval-btn"
+                      onClick={() => setRepeatInterval(repeatInterval + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+              {repeatType === 'weekly' && (
+                <div className="repeat-weekdays-row">
+                  <span className="repeat-label">Repeat on</span>
+                  <div className="repeat-weekdays">
+                    {WEEKDAYS.map((day) => (
+                      <button
+                        key={day.value}
+                        type="button"
+                        className={`repeat-weekday ${repeatWeekdays.includes(day.value) ? 'repeat-weekday-selected' : ''}`}
+                        onClick={() => {
+                          if (repeatWeekdays.includes(day.value)) {
+                            setRepeatWeekdays(repeatWeekdays.filter((d) => d !== day.value));
+                          } else {
+                            setRepeatWeekdays([...repeatWeekdays, day.value]);
+                          }
+                        }}
+                      >
+                        {day.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="field" style={{ gridColumn: '1 / -1' }}>
             <span className="field-label">Subtasks<span className="field-hint">Checklist</span></span>

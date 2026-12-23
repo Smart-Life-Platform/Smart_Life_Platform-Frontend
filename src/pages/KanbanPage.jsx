@@ -24,7 +24,9 @@ import { isSystemBoard, syncGoogleCalendarIfConnected } from '../api/googleCalen
 import { memberBoardId, memberName, memberRowResolved, memberUserId } from '../components/board/MemberAvatar';
 import { createSubtask } from '../api/subtasksApi';
 import { getTask } from '../api/tasksApi';
+import { syncRecurringRule } from '../api/recurringApi';
 import { createBoardStatus } from '../api/boardStatusesApi';
+import { TASK_FIELDS } from '../api/tasksApi';
 import { createCategory } from '../api/categoriesApi';
 import { resolveBoardSpace } from '../utils/boardSpace';
 import { taskIsCompleted } from '../utils/taskStatus';
@@ -181,6 +183,15 @@ export default function KanbanPage() {
     return () => { cancelled = true; };
   }, [loadMembers]);
 
+  // Deep link: /kanban?board={id} switches to that board (used by share links
+  // and the overview task titles).
+  useEffect(() => {
+    const boardId = searchParams.get('board');
+    if (!boardId || !boards.length) return;
+    const board = boards.find((item) => String(item.id) === String(boardId));
+    if (board && String(activeBoard?.id) !== String(board.id)) setActiveBoard(board);
+  }, [searchParams, boards, activeBoard?.id, setActiveBoard]);
+
   // Deep link from global search: /kanban?task={id} opens the task details
   // popover, switching to the task's board first when it is known.
   useEffect(() => {
@@ -218,7 +229,7 @@ export default function KanbanPage() {
   };
 
   const saveTask = async (payload) => {
-    const { subtasks = [], reminders = [], ...taskPayload } = payload;
+    const { subtasks = [], reminders = [], recurrence_rule: recurrenceRule, ...taskPayload } = payload;
     try {
       const saved = editingTask
         ? await updateTask(editingTask.id, taskPayload)
@@ -228,11 +239,16 @@ export default function KanbanPage() {
         });
 
       const taskId = saved?.id || editingTask?.id;
+      if (taskId && (recurrenceRule || editingTask)) {
+        await syncRecurringRule(taskId, recurrenceRule).catch((ruleError) => {
+          setError(`Task saved, but the repeat rule failed: ${ruleError.message}`);
+        });
+      }
       if (taskId && subtasks.length > 0) {
         await Promise.all(
           subtasks.map((title, index) => createSubtask({ task: taskId, title, is_done: false, position: index }))
         );
-        await loadTasks().catch(() => {});
+        await loadTasks({ fields: TASK_FIELDS.card }).catch(() => {});
       }
 
       // Schedule reminders for the task
@@ -261,7 +277,7 @@ export default function KanbanPage() {
 
       try {
         const synced = await syncGoogleCalendarIfConnected();
-        if (synced) await loadTasks();
+        if (synced) await loadTasks({ fields: TASK_FIELDS.card });
       } catch (syncError) {
         setError(`Task saved, but Google Calendar sync failed: ${syncError.message}`);
       }

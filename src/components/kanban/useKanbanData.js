@@ -7,6 +7,7 @@ import {
 import { filterGoogleCalendarBoardTasks } from '../../utils/googleCalendarWindow';
 import { isSystemBoard } from '../../api/googleCalendarApi';
 import { priorityName } from '../../utils/priority';
+import { TASK_FIELDS } from '../../api/tasksApi';
 
 const EMPTY_FILTERS = { status: [], category: [], priority: [], assignee: [], due: [] };
 const PRIORITY_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
@@ -86,7 +87,7 @@ export function useKanbanData({
   // offer the values the tasks really contain.
   useEffect(() => {
     if (activeBoard?.id) {
-      loadTasks().catch((requestError) => setError(requestError.message));
+      loadTasks({ fields: TASK_FIELDS.card }).catch((requestError) => setError(requestError.message));
     }
   }, [activeBoard, loadTasks]);
 

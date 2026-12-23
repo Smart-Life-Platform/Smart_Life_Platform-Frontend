@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   UilArrowRight,
   UilCheck,
@@ -15,6 +15,9 @@ import { getDisplayName } from '../components/common/Avatar';
 import TaskForm from '../components/tasks/TaskForm';
 import { createSubtask } from '../api/subtasksApi';
 import { getAllBoardStatuses } from '../api/boardStatusesApi';
+import { syncRecurringRule } from '../api/recurringApi';
+import { getOverview } from '../api/overviewApi';
+import { TASK_FIELDS } from '../api/tasksApi';
 import { useAuth } from '../context/AuthContext';
 import { useTaskContext } from '../context/TaskContext';
 import { monthKey } from '../components/budget/budgetUtils';
@@ -61,6 +64,31 @@ function greeting() {
   return 'Good evening';
 }
 
+const listOf = (value) => (Array.isArray(value) ? value : []);
+
+/**
+ * Merges the overview payload (today + upcoming + overdue + week tasks, which
+ * overlap) into one deduplicated list plus the set of overdue ids.
+ */
+function normalizeOverview(data) {
+  const seen = new Set();
+  const tasks = [
+    ...listOf(data?.today),
+    ...listOf(data?.upcoming),
+    ...listOf(data?.overdue),
+    ...listOf(data?.week?.tasks),
+  ].filter((task) => {
+    if (!task || seen.has(String(task.id))) return false;
+    seen.add(String(task.id));
+    return true;
+  });
+  return {
+    tasks,
+    overdueIds: new Set(listOf(data?.overdue).map((task) => String(task.id))),
+    nextEvent: data?.next_event || null,
+  };
+}
+
 export default function OverviewPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -70,6 +98,7 @@ export default function OverviewPage() {
     statuses,
     categories,
     activeBoard,
+    boards = [],
     loading: tasksLoading,
     loadTasks,
     loadCalendarTasks,
@@ -91,6 +120,10 @@ export default function OverviewPage() {
   const [budgetError, setBudgetError] = useState('');
   const [eventError, setEventError] = useState('');
   const [briefRefreshing, setBriefRefreshing] = useState(false);
+  // 'loading' → overview endpoint in flight, 'ready' → its data drives the page,
+  // 'fallback' → endpoint missing/failed, classic task loaders are used instead.
+  const [overview, setOverview] = useState(null);
+  const [overviewState, setOverviewState] = useState('idle');
 
   const todayKey = today();
   const currentDate = new Date();
@@ -115,19 +148,42 @@ export default function OverviewPage() {
     }
   }, [month]);
 
-  useEffect(() => {
-    if (!activeBoard?.id) return;
-    loadTasks().catch((requestError) => {
-      setPageError(requestError.message || 'Unable to load tasks.');
-    });
-  }, [activeBoard?.id, loadTasks]);
+  const reloadOverview = useCallback(() => {
+    if (!activeBoard?.id) return Promise.resolve();
+    return getOverview({ board_id: activeBoard.id })
+      .then((data) => {
+        setOverview(normalizeOverview(data));
+        setOverviewState('ready');
+      })
+      .catch(() => setOverviewState('fallback'));
+  }, [activeBoard?.id]);
 
   useEffect(() => {
-    if (!activeBoard?.id) return;
+    if (!activeBoard?.id) {
+      setOverview(null);
+      setOverviewState('idle');
+      return;
+    }
+    setOverview(null);
+    setOverviewState('loading');
+    reloadOverview();
+  }, [activeBoard?.id, reloadOverview]);
+
+  // Fallback path: only when the overview endpoint is unavailable do we pull the
+  // classic task lists (all board tasks + week slice + overdue).
+  useEffect(() => {
+    if (!activeBoard?.id || overviewState !== 'fallback') return;
+    loadTasks({ fields: TASK_FIELDS.overview }).catch((requestError) => {
+      setPageError(requestError.message || 'Unable to load tasks.');
+    });
+  }, [activeBoard?.id, overviewState, loadTasks]);
+
+  useEffect(() => {
+    if (!activeBoard?.id || overviewState !== 'fallback') return;
     loadCalendarTasks('week', todayKey).catch((requestError) => {
       setPageError(requestError.message || 'Unable to load weekly tasks.');
     });
-  }, [activeBoard?.id, loadCalendarTasks, todayKey]);
+  }, [activeBoard?.id, overviewState, loadCalendarTasks, todayKey]);
 
   useEffect(() => {
     loadEvents();
@@ -159,9 +215,17 @@ export default function OverviewPage() {
     return String(boardStatuses[boardStatuses.length - 1]?.id) === String(currentStatusId);
   };
 
+  // Overview mode reads the dedicated endpoint payload; fallback mode reads the
+  // shared task context. Everything below works off this single source.
+  const sourceTasks = overview ? overview.tasks : tasks;
+  const sourceOverdueIds = useMemo(
+    () => new Set(overview ? [...overview.overdueIds] : overdueTasks.map((task) => String(task.id))),
+    [overview, overdueTasks]
+  );
+
   const todayTasks = useMemo(
-    () => tasks.filter((task) => task.due_date === todayKey),
-    [tasks, todayKey]
+    () => sourceTasks.filter((task) => task.due_date === todayKey),
+    [sourceTasks, todayKey]
   );
   
   const weekStart = dateKey(startOfWeek(new Date()));
@@ -171,28 +235,27 @@ export default function OverviewPage() {
 
   const visibleTasks = useMemo(() => {
     if (taskTab === 'overdue') {
-      const overdueIds = new Set(overdueTasks.map((task) => String(task.id)));
-      return tasks.filter((task) => overdueIds.has(String(task.id)) && !isTaskDone(task));
+      return sourceTasks.filter((task) => sourceOverdueIds.has(String(task.id)) && !isTaskDone(task));
     }
     if (taskTab === 'upcoming') {
       const twoMonthsAhead = new Date(`${todayKey}T00:00:00`);
       twoMonthsAhead.setMonth(twoMonthsAhead.getMonth() + 2);
       const twoMonthsKey = dateKey(twoMonthsAhead);
-      return tasks
+      return sourceTasks
         .filter((task) => task.due_date && task.due_date > todayKey && task.due_date <= twoMonthsKey)
         .sort((first, second) => first.due_date.localeCompare(second.due_date));
     }
     return todayTasks;
-  }, [overdueTasks, statuses, taskTab, tasks, todayKey, todayTasks, weekEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sourceTasks, sourceOverdueIds, taskTab, todayKey, todayTasks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const weekTasks = useMemo(() => {
-    return tasks.filter((task) => 
+    return sourceTasks.filter((task) =>
       task.due_date && (
         (task.due_date >= weekStart && task.due_date <= weekEnd) || // Tasks in current week
         task.due_date < todayKey // Overdue tasks
       )
     );
-  }, [tasks, weekStart, weekEnd, todayKey]);
+  }, [sourceTasks, weekStart, weekEnd, todayKey]);
   const completedWeek = weekTasks.filter((task) => isTaskDone(task)).length;
   const weekProgress = weekTasks.length ? Math.round((completedWeek / weekTasks.length) * 100) : 0;
   const income = toAmount(summary?.income);
@@ -214,17 +277,21 @@ export default function OverviewPage() {
   }[reminderValue] || reminderValue;
 
   async function saveTask(payload) {
-    const { reminders = [], subtasks = [], ...taskPayload } = payload;
+    const { reminders = [], subtasks = [], recurrence_rule: recurrenceRule, ...taskPayload } = payload;
     if (!activeBoard?.id) throw new Error('Choose a board before creating a task.');
     const created = await createTask({
       ...(statuses[0]?.id ? { status_id: statuses[0].id } : {}),
       ...taskPayload,
     });
+    if (created?.id && recurrenceRule) {
+      await syncRecurringRule(created.id, recurrenceRule).catch(() => {});
+    }
     if (created?.id && subtasks.length) {
       await Promise.all(subtasks.map((title, index) =>
         createSubtask({ task: created.id, title, is_done: false, position: index })
       ));
-      await loadTasks();
+      if (overviewState === 'ready') await reloadOverview();
+      else await loadTasks({ fields: TASK_FIELDS.overview });
     }
     if (created?.id && reminders.length) {
       const offsets = { at_time: 0, '15m': 15, '10m': 10, '1h': 60, '1d': 1440 };
@@ -310,6 +377,15 @@ export default function OverviewPage() {
 
     setPageError('');
     setOptimisticDone((prev) => ({ ...prev, [task.id]: !completed }));
+    // Snapshot the overview payload so a failed request can restore it exactly.
+    const overviewSnapshot = overview;
+    const applyOverviewPatch = (patch) => {
+      setOverview((current) => current && ({
+        ...current,
+        tasks: current.tasks.map((item) => (item.id === task.id ? { ...item, ...patch } : item)),
+      }));
+    };
+    const revertOverview = () => { if (overviewSnapshot) setOverview(overviewSnapshot); };
     try {
       if (boardStatuses.length > 0) {
         const targetStatus = completed
@@ -326,11 +402,20 @@ export default function OverviewPage() {
             : 'Add a completed status to this board to complete tasks.');
           return;
         }
+        // Flip the card immediately; the context update is optimistic too, so
+        // nothing on screen waits for the backend answer.
+        if (overviewState === 'ready') {
+          applyOverviewPatch({ status_id: targetStatus.id, status: null, status_name: targetStatus.name });
+        }
         await setTaskStatus(task.id, targetStatus.name, targetStatus.id);
       } else {
+        if (overviewState === 'ready') {
+          applyOverviewPatch({ is_completed: !completed });
+        }
         await setTaskStatus(task.id, undefined, undefined, !completed);
       }
     } catch (requestError) {
+      revertOverview();
       setOptimisticDone((prev) => {
         const next = { ...prev };
         delete next[task.id];
@@ -342,16 +427,15 @@ export default function OverviewPage() {
 
   function refreshBrief() {
     setBriefRefreshing(true);
-    Promise.all([
-      loadTasks(),
-      loadCalendarTasks('week', todayKey),
-      loadEvents(),
-      loadBudget(),
-    ])
+    const tasksRefresh = overviewState === 'ready'
+      ? reloadOverview()
+      : Promise.all([loadTasks({ fields: TASK_FIELDS.overview }), loadCalendarTasks('week', todayKey)]);
+    Promise.all([tasksRefresh, loadEvents(), loadBudget()])
       .catch((requestError) => setPageError(requestError.message || 'Unable to refresh your overview.'))
       .finally(() => setBriefRefreshing(false));
   }
 
+  const tasksBusy = overviewState === 'loading' || (overviewState === 'fallback' && tasksLoading);
   const monthLabel = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const todayLabel = currentDate.toLocaleDateString('en-US', {
     weekday: 'long',
@@ -428,22 +512,35 @@ export default function OverviewPage() {
               <button type="button" key={key} className={taskTab === key ? 'is-active' : ''} onClick={() => setTaskTab(key)}>{label}</button>
             ))}
           </nav>
-          <div className="overview-task-list" aria-busy={tasksLoading}>
-            {tasksLoading && !tasks.length && <p className="overview-empty">Loading tasks…</p>}
-            {!tasksLoading && visibleTasks.length === 0 && <p className="overview-empty">No {taskTab === 'today' ? 'tasks due today' : taskTab === 'upcoming' ? 'upcoming tasks' : 'overdue tasks'}.</p>}
+          <div className="overview-task-list" aria-busy={tasksBusy}>
+            {tasksBusy && !sourceTasks.length && <p className="overview-empty">Loading tasks…</p>}
+            {!tasksBusy && visibleTasks.length === 0 && <p className="overview-empty">No {taskTab === 'today' ? 'tasks due today' : taskTab === 'upcoming' ? 'upcoming tasks' : 'overdue tasks'}.</p>}
             {visibleTasks.slice(0, 6).map((task) => {
               const isDone = isTaskDone(task);
               const categoryId = task.category_id ?? task.category?.id ?? task.category;
               const category = categories.find((item) => String(item.id) === String(categoryId));
               const priority = priorityName(task.priority) || 'medium';
+              const taskBoardId = task.board_id ?? task.board?.id ?? task.board;
+              const boardName = boards.find((board) => String(board.id) === String(taskBoardId))?.name
+                || (String(taskBoardId) === String(activeBoard?.id) ? activeBoard?.name : '');
               return (
                 <article className={`overview-task${isDone ? ' is-complete' : ''}`} key={task.id}>
                   <button type="button" className={`overview-task-check${isDone ? ' checked' : ''}`} aria-label={isDone ? `Reopen ${task.title}` : `Complete ${task.title}`} onClick={() => toggleTask(task)}>
                     {isDone && <UilCheck size="13" />}
                   </button>
                   <div className="overview-task-copy">
-                    <strong>{task.title}</strong>
-                    <span>{category?.name || task.category_name || 'No category'} · {priority[0].toUpperCase() + priority.slice(1)} priority</span>
+                    <strong>
+                      <Link
+                        className="overview-task-link"
+                        to={`/kanban?board=${taskBoardId ?? ''}`}
+                      >
+                        {task.title}
+                      </Link>
+                    </strong>
+                    <span>
+                      {category?.name || task.category_name || 'No category'} · {priority[0].toUpperCase() + priority.slice(1)} priority
+                      {boardName ? ` · ${boardName}` : ''}
+                    </span>
                   </div>
                   <time>{task.due_date === todayKey ? 'Today' : task.due_date || 'No date'}</time>
                 </article>

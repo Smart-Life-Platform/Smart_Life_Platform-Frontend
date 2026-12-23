@@ -1,15 +1,19 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AssistantPage from '../pages/AssistantPage';
-import { deleteConversation, getConversation, getConversations, sendMessage } from '../api/assistantApi';
+import { deleteConversation, getAssistantContext, getConversation, getConversations, sendMessage } from '../api/assistantApi';
 
 jest.mock('../context/TaskContext', () => ({
   useTaskContext: () => ({ loadTasks: jest.fn(), loadMetadata: jest.fn() }),
+}));
+jest.mock('../api/tasksApi', () => ({
+  TASK_FIELDS: { card: 'card', calendar: 'calendar', overview: 'overview' },
 }));
 jest.mock('../api/assistantApi', () => ({
   getConversations: jest.fn(), getConversation: jest.fn(),
   sendMessage: jest.fn(), deleteConversation: jest.fn(),
   renameConversation: jest.fn(), clearConversation: jest.fn(),
+  getAssistantContext: jest.fn().mockRejectedValue(new Error('context unavailable')),
 }));
 
 function renderPage() {
@@ -26,6 +30,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   getConversations.mockResolvedValue([{ id: 'a', title: 'Chat A' }, { id: 'b', title: 'Chat B' }]);
   getConversation.mockResolvedValue({ messages: [] });
+  getAssistantContext.mockRejectedValue(new Error('context unavailable'));
 });
 
 test('late initial conversation cannot overwrite the chat selected afterwards', async () => {

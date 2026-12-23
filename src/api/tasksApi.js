@@ -80,6 +80,19 @@ function normalizeTaskParams(params) {
   return normalized;
 }
 
+/**
+ * Field presets for `GET /tasks/tasks/?fields=` — see Need_api.md section 1.
+ * The backend may ignore the param until it is implemented; sending it is safe.
+ */
+export const TASK_FIELDS = {
+  // Kanban cards and task lists: everything a card renders, no embedded subtasks.
+  card: 'id,board_id,title,description,status_id,status,category_id,category,priority,start_date,due_date,due_time,position,assignee_id,assignee,subtasks_count,completed_subtasks_count,is_completed,created_at,updated_at',
+  // Calendar grid chips: only what is drawn on the grid.
+  calendar: 'id,board_id,title,due_date,due_time,start_date,priority,status_id,status_name,category_id,category_name,category_color,assignee_id,position,is_completed,overdue',
+  // Overview lists and the assistant context fallback.
+  overview: 'id,board_id,title,due_date,due_time,priority,status_id,status_name,category_id,category_name,is_completed,position',
+};
+
 export const getTask = (id) => apiClient.get(`/tasks/tasks/${id}/`).then((response) => response.data);
 
 export const getTasks = (params = {}) => {

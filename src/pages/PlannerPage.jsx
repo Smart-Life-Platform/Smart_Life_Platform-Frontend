@@ -15,6 +15,8 @@ import { dateKey } from '../utils/dateUtils';
 import { taskIsCompleted } from '../utils/taskStatus';
 import { createEvent, createReminder, deleteEvent, getEvents, updateEvent } from '../api/eventsApi';
 import { syncGoogleCalendarIfConnected } from '../api/googleCalendarApi';
+import { TASK_FIELDS } from '../api/tasksApi';
+import { syncRecurringRule } from '../api/recurringApi';
 import EventForm from '../components/calendar/EventForm';
 import EventDetails from '../components/calendar/EventDetails';
 
@@ -139,7 +141,7 @@ export default function PlannerPage() {
 
   useEffect(() => {
     const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
-    loadTasks(params).catch((requestError) => {
+    loadTasks({ ...params, fields: TASK_FIELDS.card }).catch((requestError) => {
       console.error('Failed to load planner tasks:', requestError);
     });
   }, [filters, googleSyncVersion, loadTasks]);
@@ -290,13 +292,20 @@ export default function PlannerPage() {
     if (!isWithinWindow(rawPayload.due_date, preferences.schedulingWeeks)) {
       throw new Error(windowError);
     }
-    const payload = rawPayload.due_time
-      ? { ...rawPayload, due_time: snapTime(rawPayload.due_time, preferences.intervals) }
-      : rawPayload;
+    const { recurrence_rule: recurrenceRule, ...restPayload } = rawPayload;
+    const payload = restPayload.due_time
+      ? { ...restPayload, due_time: snapTime(restPayload.due_time, preferences.intervals) }
+      : restPayload;
     setError('');
     const saved = editingTask
       ? await updateTask(editingTask.id, payload)
       : await createTask(payload);
+    const taskId = saved?.id || editingTask?.id;
+    if (taskId && (recurrenceRule || editingTask)) {
+      await syncRecurringRule(taskId, recurrenceRule).catch((ruleError) => {
+        setError(`Task saved, but the repeat rule failed: ${ruleError.message}`);
+      });
+    }
     const reminderBase = saved?.due_date
       ? `${saved.due_date}T${(saved.due_time || rawPayload.due_time || '09:00').slice(0, 5)}:00`
       : null;

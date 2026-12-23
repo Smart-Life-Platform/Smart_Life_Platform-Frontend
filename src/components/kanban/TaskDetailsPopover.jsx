@@ -81,7 +81,6 @@ function SubtaskChecklist({ taskId, initialSubtasks }) {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
-  const [toggling, setToggling] = useState(new Set());
 
   const load = useCallback(async () => {
     if (!taskId) return;
@@ -105,29 +104,19 @@ function SubtaskChecklist({ taskId, initialSubtasks }) {
     load();
   }, [load, initialSubtasks]);
 
-  const toggle = async (subtask) => {
+  const toggle = (subtask) => {
     const id = subtask.id;
-    if (toggling.has(id)) return;
-    const next = !subtask.is_done;
-    // Optimistic update
+    const previous = subtask.is_done;
+    const next = !previous;
+    // Instant optimistic flip; a failed request restores the previous value.
     setSubtasks((current) =>
       current.map((s) => (s.id === id ? { ...s, is_done: next } : s))
     );
-    setToggling((current) => new Set([...current, id]));
-    try {
-      await updateSubtask(id, { is_done: next });
-    } catch {
-      // Revert on error
+    updateSubtask(id, { is_done: next }).catch(() => {
       setSubtasks((current) =>
-        current.map((s) => (s.id === id ? { ...s, is_done: !next } : s))
+        current.map((s) => (s.id === id ? { ...s, is_done: previous } : s))
       );
-    } finally {
-      setToggling((current) => {
-        const updated = new Set(current);
-        updated.delete(id);
-        return updated;
-      });
-    }
+    });
   };
 
   const addItem = async () => {
@@ -196,7 +185,6 @@ function SubtaskChecklist({ taskId, initialSubtasks }) {
 
       <ul className="subtask-list">
         {subtasks.map((subtask) => {
-          const isToggling = toggling.has(subtask.id);
           return (
             <li key={subtask.id} className={`subtask-item${subtask.is_done ? ' subtask-done' : ''}`}>
               <button
@@ -204,12 +192,9 @@ function SubtaskChecklist({ taskId, initialSubtasks }) {
                 className="subtask-toggle"
                 onClick={() => toggle(subtask)}
                 aria-label={subtask.is_done ? 'Mark as not done' : 'Mark as done'}
-                title={isToggling ? 'Saving changes…' : subtask.is_done ? 'Mark as not done' : 'Mark as done'}
-                disabled={isToggling}
+                title={subtask.is_done ? 'Mark as not done' : 'Mark as done'}
               >
-                {isToggling ? (
-                  <span className="subtask-spinner" aria-hidden="true" />
-                ) : subtask.is_done ? (
+                {subtask.is_done ? (
                   <UilCheckSquare size="16" />
                 ) : (
                   <UilSquareFull size="16" />
