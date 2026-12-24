@@ -119,3 +119,60 @@ describe('BudgetPage: початкове завантаження', () => {
     expect(api.getBudgetOverview).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('BudgetPage: перевищення ліміту', () => {
+  const over = () => api.getBudgetOverview.mockImplementation(async (month) => ({ categories: [category], summary: summary(month, 250) }));
+  beforeEach(() => window.localStorage.clear());
+
+  it('без перевищення банера немає', async () => {
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    expect(screen.queryByText('Budget limit exceeded')).not.toBeInTheDocument();
+  });
+
+  it('при перевищенні показує банер з категорією, а «View limits» відкриває вкладку Limits', async () => {
+    over();
+    render(<BudgetPage />);
+    expect(await screen.findByText('Budget limit exceeded')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View limits' }));
+    expect(screen.getByRole('button', { name: 'Limits' })).toHaveClass('is-active');
+    expect(screen.getByText('Budget limit exceeded')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View limits' })).not.toBeInTheDocument();
+  });
+
+  it('закритий банер не повертається при перемиканні вкладок і після перезавантаження сторінки', async () => {
+    over();
+    const first = render(<BudgetPage />);
+    await screen.findByText('Budget limit exceeded');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss limit alert' }));
+    expect(screen.queryByText('Budget limit exceeded')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    expect(screen.queryByText('Budget limit exceeded')).not.toBeInTheDocument();
+    first.unmount();
+    render(<BudgetPage />);
+    await screen.findByText('Expense Categories');
+    expect(screen.queryByText('Budget limit exceeded')).not.toBeInTheDocument();
+  });
+
+  it('після зміни ліміту банер з\'являється знову', async () => {
+    over();
+    const first = render(<BudgetPage />);
+    await screen.findByText('Budget limit exceeded');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss limit alert' }));
+    first.unmount();
+    api.getBudgetOverview.mockImplementation(async (month) => ({ categories: [{ ...category, monthly_limit: 200 }], summary: summary(month, 250) }));
+    render(<BudgetPage />);
+    expect(await screen.findByText('Budget limit exceeded')).toBeInTheDocument();
+  });
+
+  it('на вкладці Shopping банера немає', async () => {
+    over();
+    render(<BudgetPage />);
+    await screen.findByText('Budget limit exceeded');
+    fireEvent.click(screen.getByRole('button', { name: 'Shopping' }));
+    await screen.findByText('No shopping lists yet');
+    expect(screen.queryByText('Budget limit exceeded')).not.toBeInTheDocument();
+  });
+});
+
