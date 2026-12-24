@@ -84,10 +84,34 @@
 .pf-notice.error { color: var(--color-status-danger-text); }
 .pf-integrations { margin-top: 16px; }
 
-@media (max-width: 900px) {
-  .pf-grid { grid-template-columns: 1fr; }
-  .pf-hero { flex-wrap: wrap; }
-}
-@media (max-width: 560px) {
+/* Notifications: the text may wrap, the switch keeps its size */
+.pf-notify-row > div { min-width: 0; }
+.pf-notify-row .cal-toggle { flex-shrink: 0; }
+
+/* Tablet: two columns stay, fields inside the cards are stacked */
+@media (max-width: 1100px) {
+  .pf-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; }
+  .pf-col { gap: 12px; }
+  .pf-card { padding: 16px; }
   .pf-fields { grid-template-columns: 1fr; }
+}
+
+/* Mobile: one column, the photo block and the buttons use the full width */
+@media (max-width: 700px) {
+  .pf-grid { grid-template-columns: 1fr; }
+
+  .pf-hero { flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+  .pf-hero-info { flex: 1 1 0; }
+  .pf-hero-name { flex-wrap: wrap; gap: 6px 10px; }
+  .pf-hero-name h2 { overflow: visible; font-size: 20px; white-space: normal; }
+  .pf-hero-actions { width: 100%; }
+  .pf-hero-actions .pf-button { flex: 1; justify-content: center; height: 40px; }
+
+  /* 16px keeps iPhones from zooming into the field on focus */
+  .pf-field input,
+  .pf-field select { height: 44px; font-size: 16px; }
+
+  .pf-footer-actions { width: 100%; }
+  .pf-cancel,
+  .pf-save { flex: 1; height: 44px; }
 }
