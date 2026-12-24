@@ -43,8 +43,22 @@
 .hc-support strong { display: block; color: var(--color-text-primary); font-size: 15px; }
 .hc-support p { margin: 4px 0 0; color: var(--color-secondary); font-size: 13px; }
 
-@media (max-width: 900px) { .hc-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) {
+/* Tablet: the search uses the whole width, topics in two columns */
+@media (max-width: 1100px) {
+  .hc-search { max-width: none; }
+  .hc-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .hc-card { padding: 16px; }
+}
+
+/* Mobile: one column, the banner is stacked, the button uses the full width */
+@media (max-width: 700px) {
   .hc-topics { grid-template-columns: 1fr; }
-  .hc-support { flex-direction: column; align-items: flex-start; }
+  .hc-topic { padding: 14px; }
+
+  /* 16px keeps iPhones from zooming into the field on focus */
+  .hc-search input { height: 44px; font-size: 16px; }
+
+  .hc-faq-head { flex-wrap: wrap; }
+  .hc-support { flex-direction: column; align-items: stretch; padding: 16px; }
+  .hc-support .hc-btn { width: 100%; height: 44px; }
 }

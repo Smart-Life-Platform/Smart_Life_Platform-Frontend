@@ -117,6 +117,39 @@
   font-size: 12px;
 }
 
+/* Text takes the free space, buttons keep their size (tablet: same rows as desktop, just narrower). */
+.sec-row > div:first-child { flex: 1; min-width: 0; }
+.sec-row > .sec-button,
+.sec-row > .sec-current { flex-shrink: 0; }
+
+/* Tablet */
+@media (max-width: 1000px) {
+  .sec-stack { gap: 14px; }
+  .sec-row { gap: 12px; }
+}
+
+/* Mobile: every row stacks, buttons stretch to the full card width. */
 @media (max-width: 640px) {
-  .sec-row { flex-direction: column; align-items: flex-start; }
+  .sh-tabs { gap: 0; margin-bottom: 16px; }
+  .sh-tab { padding: 10px 10px; font-size: 13px; }
+
+  .sec-stack { gap: 12px; }
+
+  .sec-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 0;
+  }
+
+  .sec-row > div:first-child { flex: none; }
+
+  .sec-row > .sec-button { width: 100%; padding: 11px 16px; }
+
+  .sec-row > .sec-current { align-self: flex-start; }
+
+  .sec-card-actions { margin-top: 0; }
+  .sec-card-actions .sec-button { width: 100%; padding: 11px 16px; }
+
+  .sec-row-plain { padding-top: 0; }
 }
