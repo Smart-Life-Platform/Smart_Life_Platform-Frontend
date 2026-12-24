@@ -1131,3 +1131,18 @@
 .assistant-drawer-foot {
   font-size: 11px;
 }
+
+
+.assistant-page {
+  --assistant-canvas: #fafafb;
+}
+
+:root[data-theme='dark'] .assistant-page {
+  --assistant-canvas: #14141c;
+}
+
+.assistant-grid {
+  margin: -14px -24px -20px;
+  padding: 20px 24px;
+  background: var(--assistant-canvas);
+}
