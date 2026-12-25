@@ -9,7 +9,7 @@ import GoogleCalendarCard from '../components/integrations/GoogleCalendarCard';
 import { deleteAvatar, getAvatarUrl, uploadAvatar } from '../api/avatarApi';
 import { fetchProfile, saveProfile } from '../api/settingsApi';
 import { DEFAULT_SETTINGS, mergeDeep, timezoneOptions } from '../utils/settingsDefaults';
-import { applyTheme, normalizeTheme, readLocalTheme, setDocumentTheme } from '../utils/theme';
+import { applyTheme, normalizeTheme } from '../utils/theme';
 import { setTimezoneCookie } from '../utils/timezone';
 import '../styles/profile.css';
 import '../styles/settings.css';
@@ -121,9 +121,6 @@ export default function ProfilePage() {
     };
   }, [userId]);
 
-  // A theme picked but not saved is only a preview: put the stored one back when leaving.
-  useEffect(() => () => setDocumentTheme(readLocalTheme()), []);
-
   const saved = server ? { name: currentName, phone: savedPhone, location: savedLocation, ...server } : null;
   const dirty = Boolean(saved && draft) && signature(draft) !== signature(saved);
   const avatarUser = savedUser?.id === userId ? savedUser : user;
@@ -135,7 +132,7 @@ export default function ProfilePage() {
 
   function chooseTheme(theme) {
     setField('theme', theme);
-    setDocumentTheme(theme);
+    applyTheme(theme);
   }
 
   function setNotification(key, value) {
@@ -145,7 +142,7 @@ export default function ProfilePage() {
   function handleCancel() {
     if (!saved) return;
     setDraft(saved);
-    setDocumentTheme(saved.theme);
+    applyTheme(saved.theme);
     setNotice(null);
   }
 

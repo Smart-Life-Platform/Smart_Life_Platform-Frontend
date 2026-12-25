@@ -7,6 +7,7 @@ export function normalizeTheme(value) {
 
 export function setDocumentTheme(theme) {
   document.documentElement.setAttribute('data-theme', normalizeTheme(theme));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('smart-life-theme-change'));
 }
 
 export function readLocalTheme() {
@@ -33,7 +34,6 @@ export function applyTheme(theme) {
   } catch {
     // storage can be unavailable (private mode); the theme still applies for this session
   }
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('smart-life-theme-change'));
 }
 
 // Apply the last used theme as soon as the app loads, so a refresh does not flash light.
