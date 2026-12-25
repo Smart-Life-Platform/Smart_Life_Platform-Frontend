@@ -4,6 +4,7 @@ import '../styles/budget-api.css';
 import '../styles/budget-modals.css';
 import '../styles/budget-responsive.css';
 import { monthKey, monthLabel } from '../components/budget/budgetUtils';
+import { overLimitCategories, alertKey, readDismissed, saveDismissed } from '../components/budget/limitAlerts';
 import {
   updateBudgetCategory, getBudgetOverview,
   getBudgetRecords, createBudgetRecord, deleteBudgetRecord, getBudgetSummary,
@@ -18,6 +19,7 @@ import TransactionForm from '../components/budget/TransactionForm/TransactionFor
 import TransactionFilters, { DEFAULT_FILTERS } from '../components/budget/TransactionFilters/TransactionFilters';
 import TransactionList from '../components/budget/TransactionList/TransactionList';
 import ExportMenu from '../components/budget/ExportMenu/ExportMenu';
+import LimitAlert from '../components/budget/LimitAlert/LimitAlert';
 import BudgetLimits from '../components/budget/BudgetLimits/BudgetLimits';
 import LimitsSettings from '../components/budget/LimitsSettings/LimitsSettings';
 import ShoppingList from '../components/budget/ShoppingList/ShoppingList';
@@ -47,6 +49,7 @@ export default function BudgetPage() {
   const recordsLoadedKey = useRef(null);
   const categoriesReady = useRef(false); // категорії вже отримані, тож підсумок можна запитувати окремо
   const [error, setError] = useState('');
+  const [dismissed, setDismissed] = useState(readDismissed); // закриті банери про перевищення ліміту
   const [baseKey, setBaseKey] = useState(0); // збільшуємо, щоб перезавантажити категорії й покупки
   const [monthReload, setMonthReload] = useState(0); // збільшуємо, щоб перезавантажити записи й підсумок
 
@@ -142,6 +145,16 @@ export default function BudgetPage() {
       .map((x) => ({ category: byId.get(x.category_id), total: x.total, percent: x.percent }))
       .filter((x) => x.category);
   }, [summary, categories]);
+  // Перевищення ліміту за вибраний місяць 
+  const overLimit = useMemo(
+    () => overLimitCategories(byCategory).filter((item) => !dismissed.includes(alertKey(month, item))),
+    [byCategory, dismissed, month],
+  );
+  const dismissAlert = () => {
+    const next = [...dismissed, ...overLimit.map((item) => alertKey(month, item))];
+    setDismissed(next);
+    saveDismissed(next);
+  };
   const loading = tab === 'shopping' ? shoppingLoading
     : baseLoading || (tab === 'transactions' ? recordsLoading : monthLoading);
 
@@ -214,13 +227,18 @@ export default function BudgetPage() {
             <MonthSwitcher date={date} onChange={setDate} />
           </div>
         </div>
-        <nav className="budget-tabs" aria-label="Budget sections">
-          {TABS.map(([key, label]) => (
-            <button key={key} type="button" className={tab === key ? 'is-active' : ''} onClick={() => setTab(key)}>
-              {label}
-            </button>
-          ))}
-        </nav>
+        <div className="budget-head__tabs">
+          <nav className="budget-tabs" aria-label="Budget sections">
+            {TABS.map(([key, label]) => (
+              <button key={key} type="button" className={tab === key ? 'is-active' : ''} onClick={() => setTab(key)}>
+                {label}
+              </button>
+            ))}
+          </nav>
+          {tab === 'transactions' && (
+            <ExportMenu records={visibleRecords} categories={categories} period={allDates ? 'all' : month} />
+          )}
+        </div>
       </header>
 
       <div className="budget-body" aria-busy={loading}>
@@ -236,6 +254,9 @@ export default function BudgetPage() {
           <p className="b-loading">Loading…</p>
         ) : (
           <>
+            {tab !== 'shopping' && (
+              <LimitAlert items={overLimit} onView={tab === 'limits' ? undefined : () => setTab('limits')} onDismiss={dismissAlert} />
+            )}
             {tab === 'overview' && (
               <>
                 <BudgetOverview income={income} expense={expense} />
@@ -264,10 +285,7 @@ export default function BudgetPage() {
                 <section className="b-card">
                   <div className="b-card__head">
                     <h3 className="b-card__title">Transaction History</h3>
-                    <div className="b-card__tools">
-                      <small>{visibleRecords.length} Transactions</small>
-                      <ExportMenu records={visibleRecords} categories={categories} period={allDates ? 'all' : month} />
-                    </div>
+                    <small>{visibleRecords.length} Transactions</small>
                   </div>
                   <TransactionFilters filters={filters} onChange={setFilters} categories={categories} date={date} />
                   <TransactionList records={visibleRecords} categories={categories} onDelete={removeRecord} />
