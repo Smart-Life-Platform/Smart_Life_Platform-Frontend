@@ -63,7 +63,7 @@ export default function TransactionForm({ categories, onAdd }) {
       </label>
 
       {error && <p className="b-error">{error}</p>}
-      <button type="submit" className="b-btn-primary"><UilPlus size="14" /> Save</button>
+      <button type="submit" className="b-btn-primary"> Save<UilPlus size="14" /></button>
     </form>
   );
 }

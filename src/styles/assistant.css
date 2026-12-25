@@ -958,7 +958,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 300px;
+  max-width: 340px;
   padding: 16px 14px 12px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 10px;
@@ -976,7 +976,7 @@
 
 .assistant-drawer-head h3 {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -984,7 +984,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 36px;
   margin-bottom: 14px;
   padding: 0 9px;
   border: 1px solid var(--color-border-input);
@@ -1005,13 +1005,15 @@
   color: var(--color-text-primary);
   background: transparent;
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
 }
 
 .assistant-drawer-list {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   margin: 0;
   padding: 0;
+  min-height: 0;
+  padding-bottom: 8px;
   overflow-y: auto;
   list-style: none;
 }
@@ -1031,10 +1033,14 @@
   background: var(--color-purple);
 }
 
+.assistant-drawer-list:has(.assistant-menu-list) {
+  min-height: 220px;
+}
+
 .assistant-drawer-open {
   flex: 1;
   min-width: 0;
-  padding: 9px 10px;
+  padding: 10px 12px;
   border: 0;
   color: inherit;
   background: transparent;
@@ -1049,7 +1055,7 @@
 .assistant-drawer-open strong {
   display: block;
   overflow: hidden;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1057,9 +1063,9 @@
 
 .assistant-drawer-open span {
   display: block;
-  margin-top: 3px;
+  margin-top: 4px;
   color: var(--color-secondary);
-  font-size: 8.5px;
+  font-size: 1px;
 }
 
 .assistant-row-menu {
@@ -1114,4 +1120,29 @@
 
 .assistant-row-menu .assistant-menu-list {
   min-width: 130px;
+  z-index: 5;
+  min-width: 150px;
+}
+
+.assistant-row-menu .assistant-menu-list button {
+  font-size: 13px;
+}
+
+.assistant-drawer-foot {
+  font-size: 11px;
+}
+
+
+.assistant-page {
+  --assistant-canvas: #fafafb;
+}
+
+:root[data-theme='dark'] .assistant-page {
+  --assistant-canvas: #14141c;
+}
+
+.assistant-grid {
+  margin: -14px -24px -20px;
+  padding: 20px 24px;
+  background: var(--assistant-canvas);
 }
