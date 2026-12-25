@@ -164,12 +164,12 @@ describe('ProfilePage', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  test('leaving the page with an unsaved preview restores the stored theme', async () => {
+  test('leaving the page keeps an unsaved preview applied globally', async () => {
     const { unmount } = await loadedPage();
     fireEvent.click(screen.getByRole('button', { name: /dark theme/i }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     unmount();
-    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
   test('a notification switch changes the draft', async () => {

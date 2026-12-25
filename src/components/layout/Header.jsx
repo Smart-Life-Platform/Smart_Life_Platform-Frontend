@@ -43,7 +43,7 @@ export default function Header({ collapsed = false, mobileOpen = false, onCloseM
 
   useEffect(() => {
     function syncTheme() {
-      setTheme(readLocalTheme());
+      setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
     }
     window.addEventListener('smart-life-theme-change', syncTheme);
     return () => window.removeEventListener('smart-life-theme-change', syncTheme);
