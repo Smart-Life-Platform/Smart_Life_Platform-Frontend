@@ -17,8 +17,8 @@ const MESSAGES = {
     uk: 'Сервер відхилив запит.',
   },
   apiUnavailable: {
-    en: 'Could not connect to the API.',
-    uk: 'Не вдалося підключитися до API.',
+    en: 'Technical problems occurred on the server. Please try again later.',
+    uk: 'Виникли технічні проблеми на сервері. Спробуйте пізніше.',
   },
 };
 
