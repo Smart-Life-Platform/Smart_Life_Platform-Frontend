@@ -67,7 +67,6 @@ export default function KanbanHeader({
               <button type="button" onClick={() => run(onDuplicateBoard)} disabled={!canManage}>Duplicate board</button>
               <button type="button" onClick={() => run(onOpenBoardSettings)}>Board settings</button>
               <div className="board-menu-separator" aria-hidden="true" />
-              <button type="button" onClick={() => run(onOpenColumnModal || onOpenStatusModal)} disabled={!canManage}>Add column</button>
               <button type="button" onClick={() => run(onOpenStatusModal)} disabled={!canManage}>Add status</button>
               <button type="button" onClick={() => run(onOpenCategoryModal)} disabled={!canManage}>Add category</button>
             </div>

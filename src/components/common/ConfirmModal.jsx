@@ -27,7 +27,7 @@ export default function ConfirmModal({
     <div
       className="modal-backdrop"
       role="presentation"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      onMouseDown={(event) => event.target === event.currentTarget && !submitting && onClose()}
     >
       <section
         className="task-modal confirm-modal"

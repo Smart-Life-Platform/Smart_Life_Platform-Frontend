@@ -229,7 +229,7 @@ export default function KanbanPage() {
   };
 
   const saveTask = async (payload) => {
-    const { subtasks = [], reminders = [], recurrence_rule: recurrenceRule, ...taskPayload } = payload;
+    const { subtasks = [], reminders = [], recurrence_rule: recurrenceRule, recurrence_rule_id: recurrenceRuleId, ...taskPayload } = payload;
     try {
       const saved = editingTask
         ? await updateTask(editingTask.id, taskPayload)
@@ -240,7 +240,7 @@ export default function KanbanPage() {
 
       const taskId = saved?.id || editingTask?.id;
       if (taskId && (recurrenceRule || editingTask)) {
-        await syncRecurringRule(taskId, recurrenceRule).catch((ruleError) => {
+        await syncRecurringRule(taskId, recurrenceRule, recurrenceRuleId).catch((ruleError) => {
           setError(`Task saved, but the repeat rule failed: ${ruleError.message}`);
         });
       }
@@ -289,7 +289,19 @@ export default function KanbanPage() {
   };
 
   const removeTask = async (task) => {
-    setTaskToDelete(task);
+    // Re-check the task still exists before asking for confirmation — a stale
+    // card (e.g. an occurrence removed elsewhere) must not open the modal.
+    try {
+      const fresh = await getTask(task.id);
+      setTaskToDelete(fresh?.id ? fresh : task);
+    } catch (requestError) {
+      if (requestError?.status === 404) {
+        deleteTask(task.id).catch(() => {});
+        setError('This task was already deleted.');
+        return;
+      }
+      setTaskToDelete(task);
+    }
   };
 
   const confirmRemoveTask = async () => {
@@ -684,6 +696,7 @@ export default function KanbanPage() {
 
       {taskToDelete && (
         <ConfirmModal
+          key={taskToDelete.id}
           title="Delete task?"
           message={`Delete "${taskToDelete.title}"?`}
           onClose={() => setTaskToDelete(null)}
