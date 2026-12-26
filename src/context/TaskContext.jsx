@@ -487,17 +487,21 @@ export function TaskProvider({ children }) {
     try {
       await deleteTaskRequest(id);
     } catch (error) {
-      const restore = (list, key) => {
-        const entry = snapshot[key];
-        if (!entry) return list;
-        const next = [...list];
-        next.splice(Math.min(entry.index, next.length), 0, entry.item);
-        return next;
-      };
-      setTasks((current) => restore(current, 'tasks'));
-      setCalendarTasks((current) => restore(current, 'calendar'));
-      setOverdueTasks((current) => restore(current, 'overdue'));
-      throw error;
+      // A 404 means the task is already gone on the server — keep the
+      // optimistic removal instead of restoring a phantom card and failing.
+      if (error?.status !== 404) {
+        const restore = (list, key) => {
+          const entry = snapshot[key];
+          if (!entry) return list;
+          const next = [...list];
+          next.splice(Math.min(entry.index, next.length), 0, entry.item);
+          return next;
+        };
+        setTasks((current) => restore(current, 'tasks'));
+        setCalendarTasks((current) => restore(current, 'calendar'));
+        setOverdueTasks((current) => restore(current, 'overdue'));
+        throw error;
+      }
     }
 
     removeStoredTaskBoard(id);

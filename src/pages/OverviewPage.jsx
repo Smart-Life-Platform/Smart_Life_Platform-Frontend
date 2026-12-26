@@ -283,14 +283,14 @@ export default function OverviewPage() {
   }[reminderValue] || reminderValue;
 
   async function saveTask(payload) {
-    const { reminders = [], subtasks = [], recurrence_rule: recurrenceRule, ...taskPayload } = payload;
+    const { reminders = [], subtasks = [], recurrence_rule: recurrenceRule, recurrence_rule_id: recurrenceRuleId, ...taskPayload } = payload;
     if (!activeBoard?.id) throw new Error('Choose a board before creating a task.');
     const created = await createTask({
       ...(statuses[0]?.id ? { status_id: statuses[0].id } : {}),
       ...taskPayload,
     });
     if (created?.id && recurrenceRule) {
-      await syncRecurringRule(created.id, recurrenceRule).catch(() => {});
+      await syncRecurringRule(created.id, recurrenceRule, recurrenceRuleId).catch(() => {});
     }
     if (created?.id && subtasks.length) {
       await Promise.all(subtasks.map((title, index) =>
@@ -336,6 +336,16 @@ export default function OverviewPage() {
     const saved = eventForm?.event?.id
       ? await updateEvent(eventForm.event.id, eventPayload)
       : await createEvent(eventPayload);
+    // Merge the backend response into state right away (same pattern as task
+    // creation) so the event shows without a page reload; loadEvents refreshes.
+    if (saved?.id) {
+      setEvents((current) => {
+        const exists = current.some((item) => String(item.id) === String(saved.id));
+        return exists
+          ? current.map((item) => (String(item.id) === String(saved.id) ? { ...item, ...saved } : item))
+          : [...current, saved];
+      });
+    }
     const offsets = { at_time: 0, '15m': 15, '10m': 10, '1h': 60, '1d': 1440 };
     const baseTime = saved?.event_date
       ? new Date(`${saved.event_date}T${timeText(saved.start_time) || '00:00'}:00`)

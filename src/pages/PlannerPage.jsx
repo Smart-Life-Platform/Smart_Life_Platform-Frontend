@@ -15,7 +15,7 @@ import { dateKey } from '../utils/dateUtils';
 import { taskIsCompleted } from '../utils/taskStatus';
 import { createEvent, createReminder, deleteEvent, getEvents, updateEvent } from '../api/eventsApi';
 import { syncGoogleCalendarIfConnected } from '../api/googleCalendarApi';
-import { TASK_FIELDS } from '../api/tasksApi';
+import { getTask, TASK_FIELDS } from '../api/tasksApi';
 import { syncRecurringRule } from '../api/recurringApi';
 import EventForm from '../components/calendar/EventForm';
 import EventDetails from '../components/calendar/EventDetails';
@@ -29,6 +29,14 @@ const categoryColor = (task, categories) => task.category_color || task.category
   categories.find((item) => String(item.id) === String(task.category_id ?? task.category?.id ?? task.category))?.color ||
   categories.find((item) => String(item.id) === String(task.category_id ?? task.category?.id ?? task.category))?.color_code || '';
 const isDone = (task, statuses) => taskIsCompleted(task, statuses);
+
+const eventMinutes = (value) => {
+  const [hours, minutes] = String(value || '0:0').split(':').map(Number);
+  return (hours || 0) * 60 + (minutes || 0);
+};
+
+const formatEventMinutes = (total) =>
+  `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 
 function calendarDateLabel(view, date, days) {
   if (view === 'month') return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -250,6 +258,56 @@ export default function PlannerPage() {
     }
   }
 
+  /** Moves a calendar event to another date/time, mirroring moveTask. */
+  async function moveEvent(event, eventDate, requestedTime, view) {
+    if (!event?.id || !eventDate) return;
+    setError('');
+    const payload = { event_date: eventDate };
+
+    // Multi-day events keep their length: shift end_date by the same delta.
+    if (event.end_date && event.end_date !== event.event_date) {
+      const spanDays = Math.round(
+        (new Date(`${event.end_date}T00:00:00`) - new Date(`${event.event_date}T00:00:00`)) / 86400000
+      );
+      if (Number.isFinite(spanDays)) {
+        const movedEnd = new Date(`${eventDate}T00:00:00`);
+        movedEnd.setDate(movedEnd.getDate() + spanDays);
+        payload.end_date = dateKey(movedEnd);
+      }
+    }
+
+    // Timed events get the drop time in time-based views; month cells carry no
+    // meaningful time, so the event keeps its schedule there. All-day events
+    // only change their date. Overnight events (end <= start) keep both times.
+    const startMin = eventMinutes(event.start_time);
+    const endMin = eventMinutes(event.end_time);
+    const overnight = Boolean(event.end_time) && endMin <= startMin;
+    if (event.start_time && !overnight && view !== 'month') {
+      const startTime = snapTime(requestedTime, preferences.intervals);
+      payload.start_time = startTime;
+      if (event.end_time) {
+        const [hours, minutes] = startTime.split(':').map(Number);
+        payload.end_time = formatEventMinutes(hours * 60 + minutes + (endMin - startMin));
+      }
+    }
+
+    const unchanged = event.event_date === eventDate
+      && (!payload.start_time || (event.start_time || '').slice(0, 5) === payload.start_time)
+      && (!payload.end_time || (event.end_time || '').slice(0, 5) === payload.end_time)
+      && (!payload.end_date || payload.end_date === event.end_date);
+    if (unchanged) return;
+
+    try {
+      const saved = await updateEvent(event.id, payload);
+      if (saved?.id) {
+        setEvents((current) => current.map((item) => (String(item.id) === String(saved.id) ? { ...item, ...saved } : item)));
+      }
+      await loadEvents();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to move this event.');
+    }
+  }
+
   async function advanceTaskStatus(task) {
     const currentId = task.status_id ?? task.status?.id ?? task.status;
     const currentIndex = statuses.findIndex((status) => String(status.id) === String(currentId));
@@ -292,7 +350,7 @@ export default function PlannerPage() {
     if (!isWithinWindow(rawPayload.due_date, preferences.schedulingWeeks)) {
       throw new Error(windowError);
     }
-    const { recurrence_rule: recurrenceRule, ...restPayload } = rawPayload;
+    const { recurrence_rule: recurrenceRule, recurrence_rule_id: recurrenceRuleId, ...restPayload } = rawPayload;
     const payload = restPayload.due_time
       ? { ...restPayload, due_time: snapTime(restPayload.due_time, preferences.intervals) }
       : restPayload;
@@ -302,7 +360,7 @@ export default function PlannerPage() {
       : await createTask(payload);
     const taskId = saved?.id || editingTask?.id;
     if (taskId && (recurrenceRule || editingTask)) {
-      await syncRecurringRule(taskId, recurrenceRule).catch((ruleError) => {
+      await syncRecurringRule(taskId, recurrenceRule, recurrenceRuleId).catch((ruleError) => {
         setError(`Task saved, but the repeat rule failed: ${ruleError.message}`);
       });
     }
@@ -344,6 +402,16 @@ export default function PlannerPage() {
     const saved = eventForm?.event?.id
       ? await updateEvent(eventForm.event.id, payload)
       : await createEvent(payload);
+    // Show the saved event immediately — same pattern as task creation, which
+    // merges the backend response into state instead of waiting for a refetch.
+    if (saved?.id) {
+      setEvents((current) => {
+        const exists = current.some((item) => String(item.id) === String(saved.id));
+        return exists
+          ? current.map((item) => (String(item.id) === String(saved.id) ? { ...item, ...saved } : item))
+          : [...current, saved];
+      });
+    }
     const reminderBase = saved?.event_date
       ? `${saved.event_date}T${(saved.start_time || '00:00').slice(0, 5)}:00`
       : null;
@@ -384,7 +452,19 @@ export default function PlannerPage() {
   }
 
   async function removeTask(task) {
-    setTaskToDelete(task);
+    // Re-check the task still exists before asking for confirmation — a stale
+    // card (e.g. an occurrence removed elsewhere) must not open the modal.
+    try {
+      const fresh = await getTask(task.id);
+      setTaskToDelete(fresh?.id ? fresh : task);
+    } catch (requestError) {
+      if (requestError?.status === 404) {
+        deleteTask(task.id).catch(() => {});
+        setError('This task was already deleted.');
+        return;
+      }
+      setTaskToDelete(task);
+    }
   }
 
   async function confirmRemoveTask() {
@@ -393,7 +473,7 @@ export default function PlannerPage() {
       await deleteTask(taskToDelete.id);
       setTaskToDelete(null);
     } catch (requestError) {
-      console.error('Failed to delete planner task:', requestError);
+      setError(requestError.message || 'Unable to delete this task.');
     }
   }
 
@@ -471,7 +551,7 @@ export default function PlannerPage() {
       {error && <p className="form-error">{error}</p>}
 
       <div className={`calendar-stage${selectedTask || selectedEvent ? ' with-details' : ''}`}>
-        <CalendarGrid days={days} holidays={holidays} workingHours={calendarSettings.settings.hours} tasksByDate={calendarTasksByDate} eventsByDate={eventsByDate} onSelectDate={selectCalendarDate} onSelectTask={selectTask} onSelectEvent={selectEvent} onMoveTask={moveTask} onAdvanceTaskStatus={advanceTaskStatus} statuses={statuses} categories={categories} view={calendarView} selectedHour={selectedHour} selectedBlock={selectedBlock} selectedTaskId={selectedTask?.id} selectedEventId={selectedEvent?.id} />
+        <CalendarGrid days={days} holidays={holidays} workingHours={calendarSettings.settings.hours} tasksByDate={calendarTasksByDate} eventsByDate={eventsByDate} onSelectDate={selectCalendarDate} onSelectTask={selectTask} onSelectEvent={selectEvent} onMoveTask={moveTask} onMoveEvent={moveEvent} onAdvanceTaskStatus={advanceTaskStatus} statuses={statuses} categories={categories} view={calendarView} selectedHour={selectedHour} selectedBlock={selectedBlock} selectedTaskId={selectedTask?.id} selectedEventId={selectedEvent?.id} />
         {selectedTask && (
           <CalendarEventDetails
             task={selectedTask}
@@ -533,13 +613,13 @@ export default function PlannerPage() {
             {status.name}
           </span>
         ))}
-        <strong>Drag tasks to another date or time</strong>
+        <strong>Drag tasks and events to another date or time</strong>
       </div>
     </section>
   {modalDate && <TaskForm date={modalDate} task={editingTask} statuses={statuses} categories={categories} onClose={closeModal} onSubmit={saveTask} />}
   {eventForm && <EventForm date={eventForm.date} event={eventForm.event} categories={categories} clickTime={eventForm.clickTime} onClose={() => setEventForm(null)} onSubmit={saveEvent} />}
-  {taskToDelete && <ConfirmModal title="Delete task?" message={`Delete "${taskToDelete.title}"?`} onClose={() => setTaskToDelete(null)} onConfirm={confirmRemoveTask} />}
-  {eventToDelete && <ConfirmModal title="Delete event?" message={`Delete "${eventToDelete.title}"?`} onClose={() => setEventToDelete(null)} onConfirm={confirmRemoveEvent} />}
+  {taskToDelete && <ConfirmModal key={taskToDelete.id} title="Delete task?" message={`Delete "${taskToDelete.title}"?`} onClose={() => setTaskToDelete(null)} onConfirm={confirmRemoveTask} />}
+  {eventToDelete && <ConfirmModal key={eventToDelete.id} title="Delete event?" message={`Delete "${eventToDelete.title}"?`} onClose={() => setEventToDelete(null)} onConfirm={confirmRemoveEvent} />}
   </div>;
 
   return <div className="workspace-page">
@@ -576,6 +656,6 @@ export default function PlannerPage() {
       </section>)}
     </div>
     {modalDate && <TaskForm date={modalDate} task={editingTask} statuses={statuses} categories={categories} onClose={closeModal} onSubmit={saveTask} />}
-    {taskToDelete && <ConfirmModal title="Delete task?" message={`Delete "${taskToDelete.title}"?`} onClose={() => setTaskToDelete(null)} onConfirm={confirmRemoveTask} />}
+    {taskToDelete && <ConfirmModal key={taskToDelete.id} title="Delete task?" message={`Delete "${taskToDelete.title}"?`} onClose={() => setTaskToDelete(null)} onConfirm={confirmRemoveTask} />}
   </div>;
 }

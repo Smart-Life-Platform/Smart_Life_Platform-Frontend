@@ -6,7 +6,7 @@ import DateField from '../common/DateField';
 import TimeField from '../common/TimeField';
 import { priorityName } from '../../utils/priority';
 import { getSubtasks, updateSubtask, deleteSubtask } from '../../api/subtasksApi';
-import { getRecurringRules } from '../../api/recurringApi';
+import { getRecurringRule, getRecurringRules } from '../../api/recurringApi';
 import repeatIcon from '../../assets/icons/repeat.svg';
 
 const relationId = (value) => {
@@ -26,6 +26,15 @@ const assigneeKey = (value) => {
   if (value && typeof value === 'object') return assigneeKey(value.id);
   if (value === '' || value === null || value === undefined) return '';
   return String(value);
+};
+
+/** Recurring-rule ids are plain integers; tolerate nested/array shapes. */
+const ruleIdOf = (value) => {
+  if (Array.isArray(value)) return ruleIdOf(value[0]);
+  if (value && typeof value === 'object') return ruleIdOf(value.id);
+  if (value === '' || value === null || value === undefined) return null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
 };
 
 const taskAssignee = (task) => {
@@ -83,6 +92,9 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
   const [repeatType, setRepeatType] = useState('weekly');
   const [repeatInterval, setRepeatInterval] = useState(1);
   const [repeatWeekdays, setRepeatWeekdays] = useState([1, 2, 3, 4, 5]);
+  // Id of the rule loaded for this task — lets save update/delete it even when
+  // the task is a recurring occurrence whose rule lives on the template task.
+  const [repeatRuleId, setRepeatRuleId] = useState(null);
 
   // Existing saved subtasks (edit mode) — stored with {id, title, is_done}
   const [existingSubtasks, setExistingSubtasks] = useState([]);
@@ -127,23 +139,39 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
   }, [isEditing, loadExisting, taskSubtasks]);
 
   // Prefill the repeat section from the task's existing recurring rule (edit mode).
+  // Occurrence tasks don't own a rule — they link to the template's rule through
+  // `recurrence_rule_id`, so fetch by id first and fall back to the task filter
+  // when the direct lookup fails or returns nothing.
   useEffect(() => {
     if (!task?.id) return;
     let cancelled = false;
-    getRecurringRules(task.id)
-      .then((rules) => {
-        const rule = rules?.[0];
-        if (cancelled || !rule) return;
-        setRepeatEnabled(true);
-        if (rule.recurrence_type) setRepeatType(rule.recurrence_type);
-        if (rule.interval_value) setRepeatInterval(rule.interval_value);
-        if (Array.isArray(rule.weekdays) && rule.weekdays.length) {
-          setRepeatWeekdays(rule.weekdays);
-        }
-      })
-      .catch(() => {});
+    const linkedRuleId = ruleIdOf(task.recurrence_rule_id ?? task.recurrence_rule?.id ?? task.recurrence_rule);
+    const applyRule = (rule) => {
+      if (cancelled || !rule) return;
+      setRepeatRuleId(rule.id ?? linkedRuleId);
+      setRepeatEnabled(true);
+      if (rule.recurrence_type) setRepeatType(rule.recurrence_type);
+      if (rule.interval_value) setRepeatInterval(rule.interval_value);
+      if (Array.isArray(rule.weekdays) && rule.weekdays.length) {
+        setRepeatWeekdays(rule.weekdays);
+      }
+    };
+
+    (async () => {
+      let rule = null;
+      if (linkedRuleId) {
+        rule = await getRecurringRule(linkedRuleId).catch(() => null);
+      }
+      if (!rule) {
+        const rules = await getRecurringRules(task.id).catch(() => []);
+        const list = Array.isArray(rules) ? rules : [];
+        rule = list.find((item) => item?.is_active !== false) || list[0] || null;
+      }
+      applyRule(rule);
+    })();
+
     return () => { cancelled = true; };
-  }, [task?.id]);
+  }, [task?.id, task?.recurrence_rule_id, task?.recurrence_rule]);
 
   function setField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -222,6 +250,7 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
             start_date: form.due_date || new Date().toISOString().split('T')[0],
           }
         : null;
+      submitData.recurrence_rule_id = repeatRuleId;
 
       await onSubmit(submitData);
     } catch (submitError) {

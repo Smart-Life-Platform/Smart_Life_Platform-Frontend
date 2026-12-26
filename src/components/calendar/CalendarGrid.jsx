@@ -243,7 +243,8 @@ function formatDueDate(dueDate) {
   return year !== currentYear ? `${month} ${day}, ${year}` : `${month} ${day}`;
 }
 
-function EventChip({ event, compact, lane, laneCount, stackRow, allDay, allDayOffset = 0, timeline, view, selectedHour, selectedBlock, onSelectEvent, categories = [], statuses = [], selectedEventId = null }) {
+function EventChip({ event, dndId, compact, lane, laneCount, stackRow, allDay, allDayOffset = 0, timeline, view, selectedHour, selectedBlock, onSelectEvent, categories = [], statuses = [], selectedEventId = null }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: dndId });
   const singleLane = laneCount === 1;
   const baseTop = allDay
     ? '6px'
@@ -259,6 +260,8 @@ function EventChip({ event, compact, lane, laneCount, stackRow, allDay, allDayOf
       : (singleLane ? '5px' : `calc(${lane * 100 / laneCount}% + 5px)`),
     '--event-color': event.categoryColor || 'var(--color-accent)',
     right: timeline ? (singleLane ? '8px' : taskRightPercent(lane, laneCount)) : (singleLane ? '5px' : `calc(${(laneCount - lane - 1) * 100 / laneCount}% + 5px)`),
+    transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+    opacity: isDragging ? 0.6 : 1,
   };
 
   const categoryId = event.category_id ?? event.category?.id ?? event.category;
@@ -272,11 +275,14 @@ function EventChip({ event, compact, lane, laneCount, stackRow, allDay, allDayOf
   const isSelected = String(event.id) === String(selectedEventId);
 
   return <span
+    ref={setNodeRef}
     role="button"
     tabIndex="0"
     title={event.title}
     className={`calendar-event${compact ? ' compact-event' : ''}${view === 'week' ? ' week-view' : ''}${allDay ? ' all-day-event' : ''}${timeline ? ' timeline-event' : ''}${isOverdue ? ' overdue' : ''}${!categoryName ? ' no-category' : ''}${isSelected ? ' selected' : ''}`}
     style={style}
+    {...listeners}
+    {...attributes}
     onClick={(clickEvent) => { clickEvent.stopPropagation(); onSelectEvent?.(event); }}
     onKeyDown={(keyEvent) => {
       if (keyEvent.key === 'Enter') {
@@ -448,7 +454,7 @@ function DayColumn({ day, tasks, events = [], workingHours, holidayNames = [], o
         canAdvance={statuses.findIndex((status) => String(status.id) === String(task.status_id ?? task.status?.id ?? task.status)) < statuses.length - 1} />
       ))}
       {layoutCalendarEvents(events).map(({ event, lane, laneCount, stackRow, allDay }) => (
-        <EventChip key={`event-${event.id}`} event={event} lane={lane} laneCount={laneCount} stackRow={stackRow} allDay={allDay} allDayOffset={allDayOffset} timeline view={view} selectedHour={selectedHour} selectedBlock={selectedBlock} onSelectEvent={onSelectEvent} categories={categories} statuses={statuses} selectedEventId={selectedEventId} />
+        <EventChip key={`event-${event.id}`} dndId={`event-${event.id}@${key}`} event={event} lane={lane} laneCount={laneCount} stackRow={stackRow} allDay={allDay} allDayOffset={allDayOffset} timeline view={view} selectedHour={selectedHour} selectedBlock={selectedBlock} onSelectEvent={onSelectEvent} categories={categories} statuses={statuses} selectedEventId={selectedEventId} />
       ))}
     </div>
   </div>;
@@ -469,18 +475,26 @@ function DayColumn({ day, tasks, events = [], workingHours, holidayNames = [], o
     ))}
     {layoutCalendarEvents(compact ? events.slice(0, Math.max(0, 4 - Math.min(tasks.length, 4))) : events)
       .map(({ event, lane, laneCount, stackRow, allDay }) => (
-        <EventChip key={`event-${event.id}`} event={event} compact={compact} lane={lane} laneCount={laneCount} stackRow={stackRow} allDay={allDay} allDayOffset={compact ? 0 : allDayOffset} view={view} onSelectEvent={onSelectEvent} categories={categories} statuses={statuses} selectedEventId={selectedEventId} />
+        <EventChip key={`event-${event.id}`} dndId={`event-${event.id}@${key}`} event={event} compact={compact} lane={lane} laneCount={laneCount} stackRow={stackRow} allDay={allDay} allDayOffset={compact ? 0 : allDayOffset} view={view} onSelectEvent={onSelectEvent} categories={categories} statuses={statuses} selectedEventId={selectedEventId} />
       ))}
     {compact && tasks.length + events.length > 4 && <span className="month-more">+{tasks.length + events.length - 4} more</span>}
   </button>;
 }
 
-export default function CalendarGrid({ days, tasksByDate, eventsByDate = {}, workingHours, holidays = {}, onSelectDate, onSelectTask, onSelectEvent, onMoveTask, onAdvanceTaskStatus, statuses, categories = [], view = 'week', selectedHour = 9, selectedBlock = 0, selectedTaskId = null, selectedEventId = null }) {
+export default function CalendarGrid({ days, tasksByDate, eventsByDate = {}, workingHours, holidays = {}, onSelectDate, onSelectTask, onSelectEvent, onMoveTask, onMoveEvent, onAdvanceTaskStatus, statuses, categories = [], view = 'week', selectedHour = 9, selectedBlock = 0, selectedTaskId = null, selectedEventId = null }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const timeZone = getUserTimeZone();
   const timeZoneLabel = getTimeZoneLabel(timeZone);
   const taskById = new Map(days.flatMap((day) => tasksByDate[dateKey(day)] || []).map((task) => [String(task.id), task]));
+  const eventById = new Map();
+  days.forEach((day) => {
+    const dayKey = dateKey(day);
+    (eventsByDate[dayKey] || []).forEach((event) => {
+      eventById.set(`event-${event.id}@${dayKey}`, event);
+    });
+  });
   const [draggedTask, setDraggedTask] = useState(null);
+  const [draggedEvent, setDraggedEvent] = useState(null);
   const [dragPreview, setDragPreview] = useState(null);
   const hourStep = view === '4hours' ? 4 : 1;
   const timeSlots = view === 'hour'
@@ -495,7 +509,14 @@ export default function CalendarGrid({ days, tasksByDate, eventsByDate = {}, wor
   const viewedMonth = compact ? days.find((day) => day.getDate() === 1)?.getMonth() ?? null : null;
 
   function handleDragStart({ active }) {
-    setDraggedTask(taskById.get(String(active.id)) || null);
+    const key = String(active.id);
+    if (key.startsWith('event-')) {
+      setDraggedEvent(eventById.get(key) || null);
+      setDraggedTask(null);
+    } else {
+      setDraggedTask(taskById.get(key) || null);
+      setDraggedEvent(null);
+    }
   }
 
   function handleDragMove({ active, over }) {
@@ -505,8 +526,15 @@ export default function CalendarGrid({ days, tasksByDate, eventsByDate = {}, wor
   function handleDragEnd({ active, over }) {
     setDragPreview(null);
     setDraggedTask(null);
+    setDraggedEvent(null);
     if (!over) return;
-    const task = taskById.get(String(active.id));
+    const key = String(active.id);
+    if (key.startsWith('event-')) {
+      const event = eventById.get(key);
+      if (event) onMoveEvent?.(event, over.data.current.date, timeFromDrop(active, over), view);
+      return;
+    }
+    const task = taskById.get(key);
     if (task) onMoveTask(task, over.data.current.date, timeFromDrop(active, over));
   }
 
@@ -514,6 +542,7 @@ export default function CalendarGrid({ days, tasksByDate, eventsByDate = {}, wor
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragMove={handleDragMove} onDragCancel={() => {
       setDragPreview(null);
       setDraggedTask(null);
+      setDraggedEvent(null);
     }} onDragEnd={handleDragEnd}>
     <div className="calendar">
       <div className="timezone">{timeZoneLabel}</div>
@@ -556,6 +585,12 @@ export default function CalendarGrid({ days, tasksByDate, eventsByDate = {}, wor
             <span className={`priority-marker priority-${draggedTask.priority || 'medium'}`}>{priorityIcon(draggedTask.priority)}</span>
             <span className="calendar-task-title">{draggedTask.title}</span>
             <small>{(draggedTask.due_time || '09:00').slice(0, 5)}</small>
+          </div>
+        )}
+        {draggedEvent && (
+          <div className="calendar-event" style={{ position: 'relative', cursor: 'grabbing', '--event-color': draggedEvent.categoryColor || 'var(--color-accent)' }}>
+            <span className="calendar-event-title">{draggedEvent.title}</span>
+            <small className="calendar-event-time">{eventTimeLabel(draggedEvent)}</small>
           </div>
         )}
       </DragOverlay>
