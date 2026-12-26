@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   UilArrowRight,
@@ -124,6 +124,7 @@ export default function OverviewPage() {
   // 'fallback' → endpoint missing/failed, classic task loaders are used instead.
   const [overview, setOverview] = useState(null);
   const [overviewState, setOverviewState] = useState('idle');
+  const overviewRequestId = useRef(0);
 
   const todayKey = today();
   const currentDate = new Date();
@@ -150,12 +151,16 @@ export default function OverviewPage() {
 
   const reloadOverview = useCallback(() => {
     if (!activeBoard?.id) return Promise.resolve();
+    const requestId = ++overviewRequestId.current;
     return getOverview({ board_id: activeBoard.id })
       .then((data) => {
+        if (requestId !== overviewRequestId.current) return;
         setOverview(normalizeOverview(data));
         setOverviewState('ready');
       })
-      .catch(() => setOverviewState('fallback'));
+      .catch(() => {
+        if (requestId === overviewRequestId.current) setOverviewState('fallback');
+      });
   }, [activeBoard?.id]);
 
   useEffect(() => {
@@ -167,6 +172,7 @@ export default function OverviewPage() {
     setOverview(null);
     setOverviewState('loading');
     reloadOverview();
+    return () => { overviewRequestId.current += 1; };
   }, [activeBoard?.id, reloadOverview]);
 
   // Fallback path: only when the overview endpoint is unavailable do we pull the

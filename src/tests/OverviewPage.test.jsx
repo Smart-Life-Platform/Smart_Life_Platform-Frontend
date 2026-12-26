@@ -162,3 +162,27 @@ test('an empty board does not trigger background retries after loading succeeds'
     jest.useRealTimers();
   }
 });
+
+test.each(['resolve', 'reject'])('a late %s from the previous board cannot change the current overview', async (outcome) => {
+  let resolveOld;
+  let rejectOld;
+  const oldRequest = new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject; });
+  getOverview.mockReturnValueOnce(oldRequest).mockResolvedValueOnce({
+    today: [{ id: 'new-board-task', title: 'Current board task', due_date: today() }],
+  });
+  const view = renderOverview();
+  await waitFor(() => expect(getOverview).toHaveBeenCalledWith({ board_id: 10 }));
+  useTaskContext.mockReturnValue({ ...context, activeBoard: { id: 20, name: 'Other board' } });
+  view.rerender(<MemoryRouter><OverviewPage /><LocationDisplay /></MemoryRouter>);
+  expect(await screen.findByText('Current board task')).toBeInTheDocument();
+  await act(async () => {
+    if (outcome === 'resolve') resolveOld({
+      today: [{ id: 'old-board-task', title: 'Previous board task', due_date: today() }],
+    });
+    else rejectOld(new Error('Previous board failed'));
+  });
+  expect(screen.getByText('Current board task')).toBeInTheDocument();
+  expect(screen.queryByText('Previous board task')).not.toBeInTheDocument();
+  expect(context.loadTasks).not.toHaveBeenCalled();
+  expect(context.loadCalendarTasks).not.toHaveBeenCalled();
+});
