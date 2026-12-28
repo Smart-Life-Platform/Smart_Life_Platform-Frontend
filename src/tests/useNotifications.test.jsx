@@ -105,7 +105,7 @@ test('hidden-page events make no requests and returning to the page refreshes', 
   }
 });
 
-test('future notifications are excluded while due and immediate activity notifications remain visible', async () => {
+test('scheduled and immediate notifications are all listed so unread items stay visible', async () => {
   getNotifications.mockResolvedValue([
     { id: 'due', notify_at: new Date(Date.now() - 1000).toISOString() },
     { id: 'future', notify_at: new Date(Date.now() + 86400000).toISOString() },
@@ -113,8 +113,8 @@ test('future notifications are excluded while due and immediate activity notific
   ]);
   const { result } = renderHook(useNotifications);
 
-  await waitFor(() => expect(result.current.notifications).toHaveLength(2));
-  expect(result.current.notifications.map(({ id }) => id)).toEqual(['due', 'activity']);
+  await waitFor(() => expect(result.current.notifications).toHaveLength(3));
+  expect(result.current.notifications.map(({ id }) => id)).toEqual(['due', 'future', 'activity']);
 });
 
 test('an older reminders response cannot replace reminders loaded after reconnect', async () => {

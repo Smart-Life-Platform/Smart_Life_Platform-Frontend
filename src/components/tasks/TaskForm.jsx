@@ -6,7 +6,7 @@ import DateField from '../common/DateField';
 import TimeField from '../common/TimeField';
 import { priorityName } from '../../utils/priority';
 import { getSubtasks, updateSubtask, deleteSubtask } from '../../api/subtasksApi';
-import { getRecurringRule, getRecurringRules } from '../../api/recurringApi';
+import { fetchTaskRecurringRule } from '../../api/recurringApi';
 import repeatIcon from '../../assets/icons/repeat.svg';
 
 const relationId = (value) => {
@@ -157,18 +157,11 @@ export default function TaskForm({ date, task, statuses = [], categories = [], a
       }
     };
 
-    (async () => {
-      let rule = null;
-      if (linkedRuleId) {
-        rule = await getRecurringRule(linkedRuleId).catch(() => null);
-      }
-      if (!rule) {
-        const rules = await getRecurringRules(task.id).catch(() => []);
-        const list = Array.isArray(rules) ? rules : [];
-        rule = list.find((item) => item?.is_active !== false) || list[0] || null;
-      }
-      applyRule(rule);
-    })();
+    // fetchTaskRecurringRule dedupes in-flight calls, so StrictMode's double
+    // effect run and rapid task switching share a single request.
+    fetchTaskRecurringRule(task.id, linkedRuleId)
+      .then(applyRule)
+      .catch(() => {});
 
     return () => { cancelled = true; };
   }, [task?.id, task?.recurrence_rule_id, task?.recurrence_rule]);

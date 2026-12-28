@@ -8,20 +8,15 @@ import {
   markNotificationRead,
 } from '../api/eventsApi';
 
-export function dueNotifications(list, now = Date.now()) {
-  return list.filter((item) => {
-    if (!item.notify_at) return true;
-    const notifyAt = Date.parse(item.notify_at);
-    return Number.isNaN(notifyAt) || notifyAt <= now;
-  });
-}
-
 /**
  * Loads the user's notifications and keeps them fresh:
  *  - Supabase Realtime INSERTs on `public.notifications` give instant updates;
  *    the API list/count stay canonical, so every realtime event triggers a reload.
  *  - `online` / `visibilitychange` cover reconnects and app resumes, and
  *    `upcoming-reminders` is re-fetched as a fallback when Realtime is unavailable.
+ *
+ * The list is shown verbatim: scheduled reminders count toward the unread badge
+ * even before `notify_at`, so filtering them out here would hide unread items.
  */
 export default function useNotifications() {
   const { user, isAuthenticated } = useAuth();
@@ -46,7 +41,7 @@ export default function useNotifications() {
     try {
       const [list, count] = await Promise.all([getNotifications(), getUnreadCount()]);
       if (owner !== scope.current || id !== requestId.current) return;
-      setNotifications(dueNotifications(list));
+      setNotifications(list);
       setUnreadCount(count);
     } catch {
       // The bell is non-critical: a failed refresh keeps the last known state.

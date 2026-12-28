@@ -34,6 +34,51 @@ const pickRule = (rules) => {
 
 const ruleTaskId = (rule) => rule?.task_id ?? rule?.task ?? null;
 
+// In-flight request dedupe: React StrictMode and quick task switching fire the
+// same lookup twice; share one promise per rule/task instead of hitting the API
+// twice. Entries are removed once settled, so later opens always refetch.
+const inflightRuleRequests = new Map();
+
+/**
+ * Loads the recurring rule attached to a task exactly once per in-flight
+ * request. Tries `ruleId` first (occurrences link to the template's rule via
+ * `recurrence_rule_id`), then falls back to the task filter.
+ */
+export const fetchTaskRecurringRule = (taskId, ruleId) => {
+  const key = ruleId ? `rule:${ruleId}` : `task:${taskId}`;
+  if (!inflightRuleRequests.has(key)) {
+    const promise = (async () => {
+      if (ruleId) {
+        const rule = await getRecurringRule(ruleId).catch(() => null);
+        if (rule) return rule;
+      }
+      if (taskId) {
+        const rules = await getRecurringRules(taskId).catch(() => []);
+        const list = Array.isArray(rules) ? rules : [];
+        return list.find((item) => item?.is_active !== false) || list[0] || null;
+      }
+      return null;
+    })().finally(() => inflightRuleRequests.delete(key));
+    inflightRuleRequests.set(key, promise);
+  }
+  return inflightRuleRequests.get(key);
+};
+
+const WEEKDAY_LABELS = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
+const TYPE_LABELS = { daily: 'day', weekly: 'week', monthly: 'month', custom: 'custom interval' };
+
+/** Human-readable summary of a recurring rule, e.g. "Every 2 weeks on Mon, Wed". */
+export const describeRecurringRule = (rule) => {
+  if (!rule) return '';
+  const interval = rule.interval_value || 1;
+  const unit = TYPE_LABELS[rule.recurrence_type] || 'day';
+  const every = interval > 1 ? `Every ${interval} ${unit}s` : `Every ${unit}`;
+  const days = Array.isArray(rule.weekdays) && rule.weekdays.length
+    ? ` on ${rule.weekdays.map((day) => WEEKDAY_LABELS[day] || day).join(', ')}`
+    : '';
+  return `${every}${days}`;
+};
+
 /**
  * Creates, updates or removes the recurring rule attached to a task.
  * `rule` is null/undefined → any existing rule is deleted (repeat turned off).

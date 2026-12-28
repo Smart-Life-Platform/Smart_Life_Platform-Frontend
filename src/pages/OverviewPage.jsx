@@ -16,7 +16,6 @@ import TaskForm from '../components/tasks/TaskForm';
 import { createSubtask } from '../api/subtasksApi';
 import { getAllBoardStatuses } from '../api/boardStatusesApi';
 import { syncRecurringRule } from '../api/recurringApi';
-import { getOverview } from '../api/overviewApi';
 import { TASK_FIELDS } from '../api/tasksApi';
 import { useAuth } from '../context/AuthContext';
 import { useTaskContext } from '../context/TaskContext';
@@ -101,6 +100,7 @@ export default function OverviewPage() {
     boards = [],
     loading: tasksLoading,
     loadTasks,
+    loadOverview,
     loadCalendarTasks,
     createTask,
     setTaskStatus,
@@ -152,7 +152,7 @@ export default function OverviewPage() {
   const reloadOverview = useCallback(() => {
     if (!activeBoard?.id) return Promise.resolve();
     const requestId = ++overviewRequestId.current;
-    return getOverview({ board_id: activeBoard.id })
+    return loadOverview()
       .then((data) => {
         if (requestId !== overviewRequestId.current) return;
         setOverview(normalizeOverview(data));
@@ -161,7 +161,7 @@ export default function OverviewPage() {
       .catch(() => {
         if (requestId === overviewRequestId.current) setOverviewState('fallback');
       });
-  }, [activeBoard?.id]);
+  }, [activeBoard?.id, loadOverview]);
 
   useEffect(() => {
     if (!activeBoard?.id) {
@@ -179,7 +179,7 @@ export default function OverviewPage() {
   // classic task lists (all board tasks + week slice + overdue).
   useEffect(() => {
     if (!activeBoard?.id || overviewState !== 'fallback') return;
-    loadTasks({ fields: TASK_FIELDS.overview }).catch((requestError) => {
+    loadTasks({ fields: TASK_FIELDS.overview, all_boards: true }).catch((requestError) => {
       setPageError(requestError.message || 'Unable to load tasks.');
     });
   }, [activeBoard?.id, overviewState, loadTasks]);
@@ -297,7 +297,7 @@ export default function OverviewPage() {
         createSubtask({ task: created.id, title, is_done: false, position: index })
       ));
       if (overviewState === 'ready') await reloadOverview();
-      else await loadTasks({ fields: TASK_FIELDS.overview });
+      else await loadTasks({ fields: TASK_FIELDS.overview, all_boards: true });
     }
     if (created?.id && reminders.length) {
       const offsets = { at_time: 0, '15m': 15, '10m': 10, '1h': 60, '1d': 1440 };
@@ -445,7 +445,7 @@ export default function OverviewPage() {
     setBriefRefreshing(true);
     const tasksRefresh = overviewState === 'ready'
       ? reloadOverview()
-      : Promise.all([loadTasks({ fields: TASK_FIELDS.overview }), loadCalendarTasks('week', todayKey)]);
+      : Promise.all([loadTasks({ fields: TASK_FIELDS.overview, all_boards: true }), loadCalendarTasks('week', todayKey)]);
     Promise.all([tasksRefresh, loadEvents(), loadBudget()])
       .catch((requestError) => setPageError(requestError.message || 'Unable to refresh your overview.'))
       .finally(() => setBriefRefreshing(false));

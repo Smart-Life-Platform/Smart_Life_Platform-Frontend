@@ -4,6 +4,7 @@ import { createBoard, getBoardMembers, getBoards, updateBoard } from '../api/boa
 import { createCategory, getCategories } from '../api/categoriesApi';
 import { createBoardStatus, deleteBoardStatus, getAllBoardStatuses, invalidateBoardStatuses, updateBoardStatus, saveBoardStatusesOrder } from '../api/boardStatusesApi';
 import { getPriorities } from '../api/prioritiesApi';
+import { getOverview as getOverviewRequest } from '../api/overviewApi';
 import { statusIsCompleted } from '../utils/taskStatus';
 import {
   setStoredTaskBoard,
@@ -12,6 +13,7 @@ import {
   setStoredStatusBoard,
   statusBelongsToBoard,
   categoryBelongsToBoard,
+  taskBelongsToBoard,
 } from '../utils/boardScope';
 
 const TaskContext = createContext(null);
@@ -85,7 +87,11 @@ export function TaskProvider({ children }) {
     const requestId = ++taskRequestId.current;
     setLoading(true);
     try {
-      const data = await getTasks({ ...(activeBoardId ? { board: activeBoardId } : {}), ...params });
+      // `all_boards` opts out of the active-board scope (Overview fallback path
+      // must see every task, matching the /api/overview/ contract).
+      const { all_boards: allBoards, ...rest } = params || {};
+      const boardParam = !allBoards && activeBoardId ? { board: activeBoardId } : {};
+      const data = await getTasks({ ...boardParam, ...rest });
       if (requestId !== taskRequestId.current) return;
       setTasks(taskList(data));
 
@@ -101,14 +107,32 @@ export function TaskProvider({ children }) {
     }
   }, [activeBoardId]);
 
+  const loadOverview = useCallback(async () => {
+    // Overview spans every board the user belongs to — the backend returns the
+    // merged payload and the frontend must not scope it to activeBoard.
+    return getOverviewRequest();
+  }, []);
+
   const loadCalendarTasks = useCallback(async (view, date) => {
     const requestId = ++calendarRequestId.current;
     setCalendarTasks([]);
-    const params = { ...(activeBoardId ? { board: activeBoardId } : {}), fields: TASK_FIELDS.calendar, date };
+    // The by_* endpoints filter on `board_id` (Need_api.md §3); they do not run
+    // normalizeTaskParams, so `board` would be silently ignored.
+    const params = { ...(activeBoardId ? { board_id: activeBoardId } : {}), fields: TASK_FIELDS.calendar, date };
+    // `by_month` also accepts `month=YYYY-MM` as an alternative anchor (Need_api.md §3).
+    if (view === 'month' && typeof date === 'string' && date.length >= 7) {
+      params.month = date.slice(0, 7);
+    }
     const request = view === 'month' ? getTasksByMonth : view === 'week' ? getTasksByWeek : getTasksByDay;
     const data = await request(params);
-    if (requestId === calendarRequestId.current) setCalendarTasks(taskList(data));
-  }, [activeBoardId]);
+    if (requestId !== calendarRequestId.current) return;
+    const items = taskList(data);
+    // Guard against a backend that ignores `board_id`: the calendar must only
+    // show the selected board's tasks so status/category lookups stay valid.
+    setCalendarTasks(activeBoardId
+      ? items.filter((task) => taskBelongsToBoard(task, activeBoardId, defaultBoardId))
+      : items);
+  }, [activeBoardId, defaultBoardId]);
 
   /**
    * Loads every list once. Deliberately independent of `activeBoard`: re-running it
@@ -523,6 +547,7 @@ export function TaskProvider({ children }) {
     setActiveBoard,
     loading,
     loadTasks,
+    loadOverview,
     loadCalendarTasks,
     loadMetadata,
     reloadBoardMembers,
@@ -539,7 +564,7 @@ export function TaskProvider({ children }) {
     deleteTask,
   }), [
     tasks, overdueTasks, calendarTasks, statuses, categories, priorities, boards,
-    boardMembers, activeBoard, loading, loadTasks, loadCalendarTasks, loadMetadata,
+    boardMembers, activeBoard, loading, loadTasks, loadOverview, loadCalendarTasks, loadMetadata,
     reloadBoardMembers, addCategory, addStatus, saveStatusOrder, createBoardForUser,
     updateStatus, archiveStatus,
     saveBoard, createTask, updateTask, setTaskStatus, deleteTask,
