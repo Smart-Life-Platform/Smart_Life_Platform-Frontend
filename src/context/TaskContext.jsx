@@ -4,6 +4,7 @@ import { createBoard, getBoardMembers, getBoards, updateBoard } from '../api/boa
 import { createCategory, getCategories } from '../api/categoriesApi';
 import { createBoardStatus, deleteBoardStatus, getAllBoardStatuses, invalidateBoardStatuses, updateBoardStatus, saveBoardStatusesOrder } from '../api/boardStatusesApi';
 import { getPriorities } from '../api/prioritiesApi';
+import { getOverview as getOverviewRequest } from '../api/overviewApi';
 import { statusIsCompleted } from '../utils/taskStatus';
 import {
   setStoredTaskBoard,
@@ -101,10 +102,31 @@ export function TaskProvider({ children }) {
     }
   }, [activeBoardId]);
 
+  const loadOverview = useCallback(async () => {
+    const data = await getOverviewRequest();
+    const isActiveBoardTask = (task) =>
+      !activeBoardId || String(boardIdOf(task)) === String(activeBoardId);
+    const scopeTasks = (items) => listOf(items).filter(isActiveBoardTask);
+
+    return {
+      ...data,
+      today: scopeTasks(data?.today),
+      upcoming: scopeTasks(data?.upcoming),
+      overdue: scopeTasks(data?.overdue),
+      week: data?.week
+        ? { ...data.week, tasks: scopeTasks(data.week.tasks) }
+        : data?.week,
+    };
+  }, [activeBoardId]);
+
   const loadCalendarTasks = useCallback(async (view, date) => {
     const requestId = ++calendarRequestId.current;
     setCalendarTasks([]);
     const params = { ...(activeBoardId ? { board: activeBoardId } : {}), fields: TASK_FIELDS.calendar, date };
+    // `by_month` also accepts `month=YYYY-MM` as an alternative anchor (Need_api.md §3).
+    if (view === 'month' && typeof date === 'string' && date.length >= 7) {
+      params.month = date.slice(0, 7);
+    }
     const request = view === 'month' ? getTasksByMonth : view === 'week' ? getTasksByWeek : getTasksByDay;
     const data = await request(params);
     if (requestId === calendarRequestId.current) setCalendarTasks(taskList(data));
@@ -523,6 +545,7 @@ export function TaskProvider({ children }) {
     setActiveBoard,
     loading,
     loadTasks,
+    loadOverview,
     loadCalendarTasks,
     loadMetadata,
     reloadBoardMembers,
@@ -539,7 +562,7 @@ export function TaskProvider({ children }) {
     deleteTask,
   }), [
     tasks, overdueTasks, calendarTasks, statuses, categories, priorities, boards,
-    boardMembers, activeBoard, loading, loadTasks, loadCalendarTasks, loadMetadata,
+    boardMembers, activeBoard, loading, loadTasks, loadOverview, loadCalendarTasks, loadMetadata,
     reloadBoardMembers, addCategory, addStatus, saveStatusOrder, createBoardForUser,
     updateStatus, archiveStatus,
     saveBoard, createTask, updateTask, setTaskStatus, deleteTask,

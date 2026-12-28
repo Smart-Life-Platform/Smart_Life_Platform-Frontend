@@ -81,7 +81,7 @@ function normalizeTaskParams(params) {
 }
 
 /**
- * Field presets for `GET /tasks/tasks/?fields=` — see Need_api.md section 1.
+ * Field presets for `GET /tasks/tasks/?fields=` — see Need_api.md section 2.
  * The backend may ignore the param until it is implemented; sending it is safe.
  */
 export const TASK_FIELDS = {

@@ -16,7 +16,6 @@ import TaskForm from '../components/tasks/TaskForm';
 import { createSubtask } from '../api/subtasksApi';
 import { getAllBoardStatuses } from '../api/boardStatusesApi';
 import { syncRecurringRule } from '../api/recurringApi';
-import { getOverview } from '../api/overviewApi';
 import { TASK_FIELDS } from '../api/tasksApi';
 import { useAuth } from '../context/AuthContext';
 import { useTaskContext } from '../context/TaskContext';
@@ -101,6 +100,7 @@ export default function OverviewPage() {
     boards = [],
     loading: tasksLoading,
     loadTasks,
+    loadOverview,
     loadCalendarTasks,
     createTask,
     setTaskStatus,
@@ -152,7 +152,7 @@ export default function OverviewPage() {
   const reloadOverview = useCallback(() => {
     if (!activeBoard?.id) return Promise.resolve();
     const requestId = ++overviewRequestId.current;
-    return getOverview({ board_id: activeBoard.id })
+    return loadOverview()
       .then((data) => {
         if (requestId !== overviewRequestId.current) return;
         setOverview(normalizeOverview(data));
@@ -161,7 +161,7 @@ export default function OverviewPage() {
       .catch(() => {
         if (requestId === overviewRequestId.current) setOverviewState('fallback');
       });
-  }, [activeBoard?.id]);
+  }, [activeBoard?.id, loadOverview]);
 
   useEffect(() => {
     if (!activeBoard?.id) {

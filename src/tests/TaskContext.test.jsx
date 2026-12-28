@@ -5,6 +5,7 @@ import { getBoards, getBoardMembers } from '../api/boardsApi';
 import { getAllBoardStatuses, invalidateBoardStatuses, saveBoardStatusesOrder, updateBoardStatus } from '../api/boardStatusesApi';
 import { getCategories } from '../api/categoriesApi';
 import { getPriorities } from '../api/prioritiesApi';
+import { getOverview } from '../api/overviewApi';
 
 jest.mock('../api/tasksApi', () => ({
   createTask: jest.fn(), getTasksByDay: jest.fn(), getTasks: jest.fn(),
@@ -22,6 +23,7 @@ jest.mock('../api/boardStatusesApi', () => ({
   invalidateBoardStatuses: jest.fn(),
 }));
 jest.mock('../api/prioritiesApi', () => ({ getPriorities: jest.fn() }));
+jest.mock('../api/overviewApi', () => ({ getOverview: jest.fn() }));
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -52,6 +54,28 @@ test('a slow search cannot overwrite results from a newer search', async () => {
   await act(async () => { finishOldRequest([{ id: 1 }]); await oldRequest; });
   expect(result.current.tasks).toEqual([{ id: 2 }]);
   expect(result.current.loading).toBe(false);
+});
+
+test('overview uses the dedicated endpoint and scopes its task groups to the active board', async () => {
+  getOverview.mockResolvedValue({
+    today: [{ id: 1, board_id: 10 }, { id: 2, board_id: 20 }],
+    upcoming: [{ id: 3, board_id: 10 }],
+    overdue: [{ id: 4, board_id: 20 }],
+    week: { start: '2026-12-21', end: '2026-12-27', tasks: [{ id: 5, board_id: 10 }] },
+  });
+  const { result } = renderHook(useTaskContext, { wrapper: TaskProvider });
+  act(() => { result.current.setActiveBoard({ id: 10 }); });
+
+  let overview;
+  await act(async () => { overview = await result.current.loadOverview(); });
+
+  expect(getOverview).toHaveBeenCalledWith();
+  expect(overview).toMatchObject({
+    today: [{ id: 1, board_id: 10 }],
+    upcoming: [{ id: 3, board_id: 10 }],
+    overdue: [],
+    week: { tasks: [{ id: 5, board_id: 10 }] },
+  });
 });
 
 test('a new task appears immediately in the list and calendar', async () => {

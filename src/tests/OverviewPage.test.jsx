@@ -5,7 +5,6 @@ import { getEvents } from '../api/eventsApi';
 import { getAllBoardStatuses } from '../api/boardStatusesApi';
 import { getBudgetSummary } from '../api/budgetApi';
 import { useTaskContext } from '../context/TaskContext';
-import { getOverview } from '../api/overviewApi';
 
 jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: { user_metadata: { name: 'Alex' } } }),
@@ -23,7 +22,6 @@ jest.mock('../api/eventsApi', () => ({
   createReminder: jest.fn(),
 }));
 jest.mock('../api/budgetApi', () => ({ getBudgetSummary: jest.fn() }));
-jest.mock('../api/overviewApi', () => ({ getOverview: jest.fn() }));
 jest.mock('../api/tasksApi', () => ({
   TASK_FIELDS: { card: 'card', calendar: 'calendar', overview: 'overview' },
 }));
@@ -62,6 +60,7 @@ const context = {
   activeBoard: { id: 10, name: 'Personal board' },
   loading: false,
   loadTasks: jest.fn().mockResolvedValue(undefined),
+  loadOverview: jest.fn(),
   loadCalendarTasks: jest.fn().mockResolvedValue(undefined),
   createTask: jest.fn().mockResolvedValue({ id: 'new-task' }),
   setTaskStatus: jest.fn().mockResolvedValue(undefined),
@@ -70,6 +69,7 @@ const context = {
 beforeEach(() => {
   jest.clearAllMocks();
   context.loadTasks.mockResolvedValue(undefined);
+  context.loadOverview.mockRejectedValue(new Error('overview unavailable'));
   context.loadCalendarTasks.mockResolvedValue(undefined);
   context.createTask.mockResolvedValue({ id: 'new-task' });
   context.setTaskStatus.mockResolvedValue(undefined);
@@ -88,7 +88,6 @@ beforeEach(() => {
   getAllBoardStatuses.mockResolvedValue([]);
   // The overview endpoint is not implemented on the test backend — the page
   // must fall back to the classic task loaders.
-  getOverview.mockRejectedValue(new Error('overview unavailable'));
 });
 
 function renderOverview() {
@@ -167,11 +166,11 @@ test.each(['resolve', 'reject'])('a late %s from the previous board cannot chang
   let resolveOld;
   let rejectOld;
   const oldRequest = new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject; });
-  getOverview.mockReturnValueOnce(oldRequest).mockResolvedValueOnce({
+  context.loadOverview.mockReturnValueOnce(oldRequest).mockResolvedValueOnce({
     today: [{ id: 'new-board-task', title: 'Current board task', due_date: today() }],
   });
   const view = renderOverview();
-  await waitFor(() => expect(getOverview).toHaveBeenCalledWith({ board_id: 10 }));
+  await waitFor(() => expect(context.loadOverview).toHaveBeenCalledTimes(1));
   useTaskContext.mockReturnValue({ ...context, activeBoard: { id: 20, name: 'Other board' } });
   view.rerender(<MemoryRouter><OverviewPage /><LocationDisplay /></MemoryRouter>);
   expect(await screen.findByText('Current board task')).toBeInTheDocument();
