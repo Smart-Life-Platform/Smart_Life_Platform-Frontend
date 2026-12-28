@@ -15,6 +15,11 @@ export default function AuthForm() {
   async function submit(event) {
     event.preventDefault();
     setError('');
+    // Require a real address shape: something@domain.tld — an "@" and a dot after it.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError('Enter a valid email address (name@domain.com).');
+      return;
+    }
     setLoading(true);
     try {
       const auth = await (isRegister ? signUp(form) : signIn(form));
@@ -33,7 +38,7 @@ export default function AuthForm() {
         <h1>{isRegister ? 'Create your account' : 'Welcome back'}</h1>
         <p className="auth-subtitle">{isRegister ? 'Start planning your days with clarity.' : 'Sign in to continue to your planner.'}</p>
         <form onSubmit={submit}>
-          <label>Email<input type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="you@example.com" /></label>
+          <label>Email<input type="email" required pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Enter a valid email address (name@domain.com)" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="you@example.com" /></label>
           <label>Password<input type="password" required minLength="6" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="••••••••" /></label>
           {error && <p className="form-error">{error}</p>}
           <button className="primary-button full-width" disabled={loading}>{loading ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}</button>

@@ -84,7 +84,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signUp = useCallback(async ({ email, password }) => {
-    const auth = await registerUser({ email, password, username: email });
+    const registered = await registerUser({ email, password, username: email });
+    // Register only creates the account — it returns no token. Log in right away
+    // so a successful sign up lands on the app instead of bouncing to /login.
+    const auth = await loginUser({ email, password }).catch(() => registered);
     if (auth?.access_token) {
       storeAuth(auth);
       setApiSession(auth);

@@ -179,7 +179,7 @@ export default function OverviewPage() {
   // classic task lists (all board tasks + week slice + overdue).
   useEffect(() => {
     if (!activeBoard?.id || overviewState !== 'fallback') return;
-    loadTasks({ fields: TASK_FIELDS.overview }).catch((requestError) => {
+    loadTasks({ fields: TASK_FIELDS.overview, all_boards: true }).catch((requestError) => {
       setPageError(requestError.message || 'Unable to load tasks.');
     });
   }, [activeBoard?.id, overviewState, loadTasks]);
@@ -297,7 +297,7 @@ export default function OverviewPage() {
         createSubtask({ task: created.id, title, is_done: false, position: index })
       ));
       if (overviewState === 'ready') await reloadOverview();
-      else await loadTasks({ fields: TASK_FIELDS.overview });
+      else await loadTasks({ fields: TASK_FIELDS.overview, all_boards: true });
     }
     if (created?.id && reminders.length) {
       const offsets = { at_time: 0, '15m': 15, '10m': 10, '1h': 60, '1d': 1440 };
@@ -445,7 +445,7 @@ export default function OverviewPage() {
     setBriefRefreshing(true);
     const tasksRefresh = overviewState === 'ready'
       ? reloadOverview()
-      : Promise.all([loadTasks({ fields: TASK_FIELDS.overview }), loadCalendarTasks('week', todayKey)]);
+      : Promise.all([loadTasks({ fields: TASK_FIELDS.overview, all_boards: true }), loadCalendarTasks('week', todayKey)]);
     Promise.all([tasksRefresh, loadEvents(), loadBudget()])
       .catch((requestError) => setPageError(requestError.message || 'Unable to refresh your overview.'))
       .finally(() => setBriefRefreshing(false));

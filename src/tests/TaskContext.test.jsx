@@ -56,7 +56,7 @@ test('a slow search cannot overwrite results from a newer search', async () => {
   expect(result.current.loading).toBe(false);
 });
 
-test('overview uses the dedicated endpoint and scopes its task groups to the active board', async () => {
+test('overview uses the dedicated endpoint and returns tasks from all boards', async () => {
   getOverview.mockResolvedValue({
     today: [{ id: 1, board_id: 10 }, { id: 2, board_id: 20 }],
     upcoming: [{ id: 3, board_id: 10 }],
@@ -71,9 +71,9 @@ test('overview uses the dedicated endpoint and scopes its task groups to the act
 
   expect(getOverview).toHaveBeenCalledWith();
   expect(overview).toMatchObject({
-    today: [{ id: 1, board_id: 10 }],
+    today: [{ id: 1, board_id: 10 }, { id: 2, board_id: 20 }],
     upcoming: [{ id: 3, board_id: 10 }],
-    overdue: [],
+    overdue: [{ id: 4, board_id: 20 }],
     week: { tasks: [{ id: 5, board_id: 10 }] },
   });
 });

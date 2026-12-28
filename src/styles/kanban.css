@@ -864,3 +864,23 @@
   font-size: 10px;
   text-align: center;
 }
+/* Kanban column scroll: columns holding more than 5 cards scroll internally,
+   like Jira, while the add-task row stays outside the scroll area. */
+.column-cards-scroll {
+  display: grid;
+  gap: 9px;
+  max-height: 620px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.column-cards-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.column-cards-scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--color-border, #d7d9e3);
+}

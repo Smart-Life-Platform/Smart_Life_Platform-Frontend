@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UilTimes, UilCheckSquare, UilSquareFull, UilPlus } from '@iconscout/react-unicons';
+import { UilTimes, UilCheckSquare, UilSquareFull, UilPlus, UilRedo } from '@iconscout/react-unicons';
 import TaskDetailsBadges from './TaskDetailsBadges';
 import TaskDetailsMeta from './TaskDetailsMeta';
 import TaskDetailsActions from './TaskDetailsActions';
 import { getSubtasks, updateSubtask, createSubtask, deleteSubtask } from '../../api/subtasksApi';
+import { describeRecurringRule, fetchTaskRecurringRule } from '../../api/recurringApi';
 
 export default function TaskDetailsPopover({
   task,
@@ -57,6 +58,8 @@ export default function TaskDetailsPopover({
             onStatusChange={onStatusChange ? (nextStatus) => onStatusChange(task.id, nextStatus) : null}
           />
 
+          <RepeatInfo task={task} />
+
           <SubtaskChecklist taskId={task.id} initialSubtasks={task.subtasks} />
 
           <TaskDetailsActions
@@ -70,6 +73,52 @@ export default function TaskDetailsPopover({
             }}
           />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Recurring-rule id is an integer; tolerate nested/array shapes like TaskForm. */
+const ruleIdOf = (value) => {
+  if (Array.isArray(value)) return ruleIdOf(value[0]);
+  if (value && typeof value === 'object') return ruleIdOf(value.id);
+  if (value === '' || value === null || value === undefined) return null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+/** Shows the task's repeat schedule when a recurring rule exists. */
+function RepeatInfo({ task }) {
+  const [rule, setRule] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const linkedRuleId = ruleIdOf(task?.recurrence_rule_id ?? task?.recurrence_rule?.id ?? task?.recurrence_rule);
+    if (!task?.id) {
+      setRule(null);
+      setLoaded(true);
+      return undefined;
+    }
+    setLoaded(false);
+    fetchTaskRecurringRule(task.id, linkedRuleId)
+      .then((found) => { if (!cancelled) setRule(found); })
+      .catch(() => { if (!cancelled) setRule(null); })
+      .finally(() => { if (!cancelled) setLoaded(true); });
+    return () => { cancelled = true; };
+  }, [task?.id, task?.recurrence_rule_id, task?.recurrence_rule]);
+
+  if (!loaded || !rule) return null;
+  const label = describeRecurringRule(rule);
+  if (!label) return null;
+
+  return (
+    <div className="task-popover-meta">
+      <div>
+        <span>Repeat</span>
+        <p style={{ margin: 0 }}>
+          <UilRedo size="12" /> {label}
+        </p>
       </div>
     </div>
   );

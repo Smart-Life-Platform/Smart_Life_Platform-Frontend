@@ -254,34 +254,38 @@ export default function KanbanColumn({
           </p>
         )}
 
-        {tasks.length === 0 ? (
-          <DropZone status={status} position="empty" />
-        ) : (
-          sortedTasks.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              categories={categories}
-              statuses={statuses}
-              assignees={assignees}
-              statusColor={status.color}
-              isLastColumn={isLastColumn}
-              onOpenEdit={onOpenEdit}
-              onRemoveTask={onRemoveTask}
-              onOpenDetails={onOpenDetails}
-              onDuplicateTask={onDuplicateTask}
-              onTaskStatusChange={onTaskStatusChange}
-              onTaskPriorityChange={onTaskPriorityChange}
-              onAssigneeChange={onAssigneeChange}
-              onAllSubtasksComplete={onAllSubtasksComplete}
-              readOnly={readOnly}
-            />
-          ))
-        )}
+        {/* Columns with more than 5 cards scroll vertically (Jira-style) while
+            the "+ Add task" button and quick-add form stay pinned at the bottom. */}
+        <div className={sortedTasks.length > 5 ? 'column-cards-scroll' : undefined}>
+          {tasks.length === 0 ? (
+            <DropZone status={status} position="empty" />
+          ) : (
+            sortedTasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                categories={categories}
+                statuses={statuses}
+                assignees={assignees}
+                statusColor={status.color}
+                isLastColumn={isLastColumn}
+                onOpenEdit={onOpenEdit}
+                onRemoveTask={onRemoveTask}
+                onOpenDetails={onOpenDetails}
+                onDuplicateTask={onDuplicateTask}
+                onTaskStatusChange={onTaskStatusChange}
+                onTaskPriorityChange={onTaskPriorityChange}
+                onAssigneeChange={onAssigneeChange}
+                onAllSubtasksComplete={onAllSubtasksComplete}
+                readOnly={readOnly}
+              />
+            ))
+          )}
 
-        {tasks.length > 0 && isDraggingAny && (
-          <DropZone status={status} position="bottom" />
-        )}
+          {tasks.length > 0 && isDraggingAny && (
+            <DropZone status={status} position="bottom" />
+          )}
+        </div>
 
         <button
           type="button"

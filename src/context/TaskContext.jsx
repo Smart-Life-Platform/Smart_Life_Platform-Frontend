@@ -13,6 +13,7 @@ import {
   setStoredStatusBoard,
   statusBelongsToBoard,
   categoryBelongsToBoard,
+  taskBelongsToBoard,
 } from '../utils/boardScope';
 
 const TaskContext = createContext(null);
@@ -86,7 +87,11 @@ export function TaskProvider({ children }) {
     const requestId = ++taskRequestId.current;
     setLoading(true);
     try {
-      const data = await getTasks({ ...(activeBoardId ? { board: activeBoardId } : {}), ...params });
+      // `all_boards` opts out of the active-board scope (Overview fallback path
+      // must see every task, matching the /api/overview/ contract).
+      const { all_boards: allBoards, ...rest } = params || {};
+      const boardParam = !allBoards && activeBoardId ? { board: activeBoardId } : {};
+      const data = await getTasks({ ...boardParam, ...rest });
       if (requestId !== taskRequestId.current) return;
       setTasks(taskList(data));
 
@@ -103,34 +108,31 @@ export function TaskProvider({ children }) {
   }, [activeBoardId]);
 
   const loadOverview = useCallback(async () => {
-    const data = await getOverviewRequest();
-    const isActiveBoardTask = (task) =>
-      !activeBoardId || String(boardIdOf(task)) === String(activeBoardId);
-    const scopeTasks = (items) => listOf(items).filter(isActiveBoardTask);
-
-    return {
-      ...data,
-      today: scopeTasks(data?.today),
-      upcoming: scopeTasks(data?.upcoming),
-      overdue: scopeTasks(data?.overdue),
-      week: data?.week
-        ? { ...data.week, tasks: scopeTasks(data.week.tasks) }
-        : data?.week,
-    };
-  }, [activeBoardId]);
+    // Overview spans every board the user belongs to — the backend returns the
+    // merged payload and the frontend must not scope it to activeBoard.
+    return getOverviewRequest();
+  }, []);
 
   const loadCalendarTasks = useCallback(async (view, date) => {
     const requestId = ++calendarRequestId.current;
     setCalendarTasks([]);
-    const params = { ...(activeBoardId ? { board: activeBoardId } : {}), fields: TASK_FIELDS.calendar, date };
+    // The by_* endpoints filter on `board_id` (Need_api.md §3); they do not run
+    // normalizeTaskParams, so `board` would be silently ignored.
+    const params = { ...(activeBoardId ? { board_id: activeBoardId } : {}), fields: TASK_FIELDS.calendar, date };
     // `by_month` also accepts `month=YYYY-MM` as an alternative anchor (Need_api.md §3).
     if (view === 'month' && typeof date === 'string' && date.length >= 7) {
       params.month = date.slice(0, 7);
     }
     const request = view === 'month' ? getTasksByMonth : view === 'week' ? getTasksByWeek : getTasksByDay;
     const data = await request(params);
-    if (requestId === calendarRequestId.current) setCalendarTasks(taskList(data));
-  }, [activeBoardId]);
+    if (requestId !== calendarRequestId.current) return;
+    const items = taskList(data);
+    // Guard against a backend that ignores `board_id`: the calendar must only
+    // show the selected board's tasks so status/category lookups stay valid.
+    setCalendarTasks(activeBoardId
+      ? items.filter((task) => taskBelongsToBoard(task, activeBoardId, defaultBoardId))
+      : items);
+  }, [activeBoardId, defaultBoardId]);
 
   /**
    * Loads every list once. Deliberately independent of `activeBoard`: re-running it

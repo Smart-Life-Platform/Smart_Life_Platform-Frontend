@@ -14,7 +14,7 @@ import CalendarEventDetails from '../components/calendar/CalendarEventDetails';
 import { dateKey } from '../utils/dateUtils';
 import { taskIsCompleted } from '../utils/taskStatus';
 import { createEvent, createReminder, deleteEvent, getEvents, updateEvent } from '../api/eventsApi';
-import { syncGoogleCalendarIfConnected } from '../api/googleCalendarApi';
+import { syncGoogleCalendarInBackground } from '../utils/googleSync';
 import { getTask, TASK_FIELDS } from '../api/tasksApi';
 import { syncRecurringRule } from '../api/recurringApi';
 import EventForm from '../components/calendar/EventForm';
@@ -172,16 +172,14 @@ export default function PlannerPage() {
     loadEvents();
   }, [googleSyncVersion, loadEvents]);
 
+  // The calendar view is the other place that needs the Google connection:
+  // sync runs in the background on entry and the connect prompt reopens when
+  // the connection is missing or expired.
   useEffect(() => {
-    let cancelled = false;
-    syncGoogleCalendarIfConnected()
-      .then((synced) => {
-        if (synced && !cancelled) setGoogleSyncVersion((version) => version + 1);
-      })
-      .catch((requestError) => {
-        if (!cancelled) console.error('Google Calendar sync failed:', requestError);
-      });
-    return () => { cancelled = true; };
+    syncGoogleCalendarInBackground({
+      onSynced: () => setGoogleSyncVersion((version) => version + 1),
+      onError: (requestError) => console.error('Google Calendar sync failed:', requestError),
+    });
   }, []);
 
   // Deep link from global search: /planner?view=calendar&event={id} jumps to the
@@ -317,6 +315,9 @@ export default function PlannerPage() {
     setError('');
     try {
       await setTaskStatus(task.id, nextStatus.name);
+      syncGoogleCalendarInBackground({
+        onSynced: () => setGoogleSyncVersion((version) => version + 1),
+      });
     } catch (requestError) {
       console.error('Failed to update planner task status:', requestError);
     }
@@ -374,12 +375,10 @@ export default function PlannerPage() {
       reminders: rawPayload.reminders,
       title: saved?.title || rawPayload.title,
     });
-    try {
-      const synced = await syncGoogleCalendarIfConnected();
-      if (synced) setGoogleSyncVersion((version) => version + 1);
-    } catch (syncError) {
-      console.error('Task saved, but Google Calendar sync failed:', syncError);
-    }
+    syncGoogleCalendarInBackground({
+      onSynced: () => setGoogleSyncVersion((version) => version + 1),
+      onError: (syncError) => console.error('Task saved, but Google Calendar sync failed:', syncError),
+    });
     closeModal();
   }
 
@@ -423,14 +422,17 @@ export default function PlannerPage() {
       title: saved?.title || payload.title,
     });
     setEventForm(null);
-    try {
-      const synced = await syncGoogleCalendarIfConnected();
-      if (synced) setGoogleSyncVersion((version) => version + 1);
-      await loadEvents();
-    } catch (syncError) {
-      console.error('Event saved, but Google Calendar sync failed:', syncError);
-      await loadEvents();
-    }
+    syncGoogleCalendarInBackground({
+      onSynced: () => {
+        setGoogleSyncVersion((version) => version + 1);
+        loadEvents();
+      },
+      onError: (syncError) => {
+        console.error('Event saved, but Google Calendar sync failed:', syncError);
+        loadEvents();
+      },
+    });
+    loadEvents();
   }
 
   async function confirmRemoveEvent() {
@@ -439,12 +441,10 @@ export default function PlannerPage() {
       await deleteEvent(eventToDelete.id);
       setEventToDelete(null);
       setSelectedEvent(null);
-      try {
-        const synced = await syncGoogleCalendarIfConnected();
-        if (synced) setGoogleSyncVersion((version) => version + 1);
-      } catch (syncError) {
-        console.error('Event deleted, but Google Calendar sync failed:', syncError);
-      }
+      syncGoogleCalendarInBackground({
+        onSynced: () => setGoogleSyncVersion((version) => version + 1),
+        onError: (syncError) => console.error('Event deleted, but Google Calendar sync failed:', syncError),
+      });
       await loadEvents();
     } catch (requestError) {
       console.error('Failed to delete calendar event:', requestError);

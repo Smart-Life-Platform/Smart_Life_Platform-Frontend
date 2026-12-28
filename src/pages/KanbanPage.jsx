@@ -20,7 +20,8 @@ import { useAuth } from '../context/AuthContext';
 import { getDisplayName } from '../components/common/Avatar';
 import { getBoardMembers } from '../api/boardsApi';
 import { getUserProfile } from '../api/usersApi';
-import { isSystemBoard, syncGoogleCalendarIfConnected } from '../api/googleCalendarApi';
+import { isSystemBoard } from '../api/googleCalendarApi';
+import { syncGoogleCalendarInBackground } from '../utils/googleSync';
 import { memberBoardId, memberName, memberRowResolved, memberUserId } from '../components/board/MemberAvatar';
 import { createSubtask } from '../api/subtasksApi';
 import { getTask } from '../api/tasksApi';
@@ -211,6 +212,15 @@ export default function KanbanPage() {
     return () => { cancelled = true; };
   }, [searchParams, boards, setActiveBoard]);
 
+  // Entering the Google Calendar board syncs in the background; the helper
+  // reopens the connect prompt when the connection is missing or expired.
+  useEffect(() => {
+    if (!systemBoard) return;
+    syncGoogleCalendarInBackground({
+      onSynced: () => loadTasks({ fields: TASK_FIELDS.card }),
+    });
+  }, [systemBoard, activeBoard?.id, loadTasks]);
+
   const openCreate = (status = null) => {
     setEditingTask(null);
     setCreateInitialStatus(status?.id || null);
@@ -275,11 +285,14 @@ export default function KanbanPage() {
         }
       }
 
-      try {
-        const synced = await syncGoogleCalendarIfConnected();
-        if (synced) await loadTasks({ fields: TASK_FIELDS.card });
-      } catch (syncError) {
-        setError(`Task saved, but Google Calendar sync failed: ${syncError.message}`);
+      // Google sync belongs to the dedicated Google Calendar board only —
+      // public/personal boards must never touch the user's calendar. Runs in
+      // the background; a dead connection reopens the connect prompt.
+      if (systemBoard) {
+        syncGoogleCalendarInBackground({
+          onSynced: () => loadTasks({ fields: TASK_FIELDS.card }),
+          onError: (syncError) => setError(`Task saved, but Google Calendar sync failed: ${syncError.message}`),
+        });
       }
 
       closeModal();
@@ -317,6 +330,12 @@ export default function KanbanPage() {
   const handleTaskStatusChange = async (taskId, targetStatus) => {
     try {
       await setTaskStatus(taskId, targetStatus);
+      // Dragging a card to another column on the Google board must sync too.
+      if (systemBoard) {
+        syncGoogleCalendarInBackground({
+          onSynced: () => loadTasks({ fields: TASK_FIELDS.card }),
+        });
+      }
     } catch (requestError) {
       setError(requestError.message);
     }
@@ -427,7 +446,14 @@ export default function KanbanPage() {
   });
 
   const quickCreate = async (payload) => {
-    await createTask(payload);
+    const saved = await createTask(payload);
+    // Quick-added tasks on the Google Calendar board must reach Google Tasks too.
+    if (systemBoard && saved?.id) {
+      syncGoogleCalendarInBackground({
+        onSynced: () => loadTasks({ fields: TASK_FIELDS.card }),
+        onError: (syncError) => setError(`Task saved, but Google Calendar sync failed: ${syncError.message}`),
+      });
+    }
   };
 
   const statusOf = (task) => boardStatuses.find(
