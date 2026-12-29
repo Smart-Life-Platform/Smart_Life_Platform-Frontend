@@ -249,14 +249,14 @@ export default function KanbanColumn({
 
       <div className="column-cards">
         {loading && !tasks.length && (
-          <p className="muted" style={{ padding: '8px', fontSize: '9px' }}>
+          <p className="muted" style={{ padding: '8px', fontSize: '11px' }}>
             Loading tasks...
           </p>
         )}
 
-        {/* Columns with more than 5 cards scroll vertically (Jira-style) while
+        {/* Columns with more than 4 cards scroll vertically (Jira-style) while
             the "+ Add task" button and quick-add form stay pinned at the bottom. */}
-        <div className={sortedTasks.length > 5 ? 'column-cards-scroll' : undefined}>
+        <div className={sortedTasks.length > 4 ? 'column-cards-scroll' : undefined}>
           {tasks.length === 0 ? (
             <DropZone status={status} position="empty" />
           ) : (

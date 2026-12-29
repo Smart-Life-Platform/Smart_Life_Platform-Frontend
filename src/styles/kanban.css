@@ -869,7 +869,7 @@
 .column-cards-scroll {
   display: grid;
   gap: 9px;
-  max-height: 620px;
+  max-height: 575px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 4px;
