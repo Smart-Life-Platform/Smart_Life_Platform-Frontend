@@ -1,0 +1,237 @@
+:root {
+  --ink: var(--color-text-primary);
+  --muted: var(--color-text-muted);
+  --line: var(--color-border-subtle);
+  --purple: var(--color-brand-primary);
+  --soft-purple: var(--color-brand-soft);
+  --panel: var(--color-surface-muted);
+}
+* { box-sizing: border-box; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+
+/* Semantic palette: update these values to retheme the application. */
+:root {
+  /* Avenor design tokens */
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-graphite: #25262c;
+  --color-secondary: #666873;
+  --color-border: #e9e9ee;
+  --color-accent: #6558c8;
+  --color-purple: #efedff;
+  --color-green: #4a9b79;
+  --color-green-soft: #e6f0ed;
+  --color-yellow: #b68b2a;
+  --color-blue: #5980b6;
+  --color-red: #b64c59;
+  --color-shadow: rgb(37 38 44 / 8%);
+  --color-overlay: rgb(37 38 44 / 40%);
+  --color-text-primary: #252735;
+  --color-text-muted: #8a8d9a;
+  --color-border-subtle: #e9eaf0;
+  --color-brand-primary: #625cf4;
+  --color-brand-soft: #f0efff;
+  --color-surface-muted: #f8f8fb;
+  --color-surface-lavender: #f5f4ff;
+  --color-surface-page: #fbfbfd;
+  --color-surface-blue-tint: #f7f9ff;
+  --color-white: #fff;
+  --color-shadow-auth: #47438c12;
+  --color-text-auth-muted: #616472;
+  --color-border-input: #dedfe8;
+  --color-status-error-muted: #bd4e59;
+  --color-budget-page: #f5f7f6;
+  --color-budget-text: #1f2a2e;
+  --color-budget-muted: #7a878d;
+  --color-budget-income: #1f8a5b;
+  --color-budget-expense: #d9534f;
+  --color-budget-border: #e3e8e6;
+  --color-budget-warning: #e8a33d;
+  --color-overlay-dark: rgba(0,0,0,.4);
+  --color-calendar-muted: #6f7280;
+  --color-calendar-subtle: #a2a4ae;
+  --color-calendar-border-strong: #c9cadd;
+  --color-calendar-text: #676a7b;
+  --color-calendar-surface: #f8f8fc;
+  --color-calendar-grid: #d7d8e2;
+  --color-calendar-grid-strong: #aeb0c4;
+  --color-calendar-heading: #4f5265;
+  --color-calendar-grid-major: #b7bacb;
+  --color-calendar-grid-minor: #e0e1e9;
+  --color-status-danger: #d92d3a;
+  --color-status-danger-ring: rgba(217, 45, 58, .2);
+  --color-surface-lavender-light: #fafaff;
+  --color-status-danger-surface: #fff3f3;
+  --color-status-danger-text: #b4232f;
+  --color-calendar-selected: #f6f5ff;
+  --color-calendar-selected-border: #aaa7e8;
+  --color-calendar-selected-strong: #625fd0;
+  --color-calendar-selected-glow: rgb(111 107 224 / 20%);
+  --color-calendar-highlight: rgb(255 255 255 / 70%);
+  --color-calendar-shadow: rgb(78 74 190 / 35%);
+  --color-brand-dark: #4643a7;
+  --color-category-default: #e8e8ff;
+  --color-status-warning: #f2b84b;
+  --color-task-text-muted: #5c6571;
+  --color-task-surface-muted: #edf0f2;
+  --color-status-danger-light: #ffe4e5;
+  --color-text-tertiary: #666;
+  --color-status-success-text: #39765a;
+  --color-surface-overlay-light: rgb(255 255 255 / 45%);
+  --color-control-muted: #777895;
+  --color-control-text: #55586a;
+  --color-surface-overlay: rgb(255 255 255 / 75%);
+  --color-border-brand-soft: #c9c7ef;
+  --color-shadow-brand: rgb(34 31 85 / 18%);
+  --color-brand-gradient-start: #726cf8;
+  --color-brand-gradient-end: #4e49d9;
+  --color-nav-text: #6b6e7b;
+  --color-nav-icon: #7174a0;
+  --color-avatar-fallback: #ed986f;
+  --color-control-muted-dark: #656878;
+  --color-badge-text: #c14d7a;
+  --color-badge-surface: #ffdae8;
+  --color-control-border: #dedfe7;
+  --color-control-placeholder: #777;
+  --color-control-surface: #f0f0f4;
+  --color-task-meta: #a0a2ac;
+  --color-priority-high: #ed7781;
+  --color-priority-low: #57ae80;
+  --color-control-icon: #9295a2;
+  --color-border-brand: #b8b7df;
+  --color-control-text-muted: #666977;
+  --color-modal-overlay: #1d203866;
+  --color-modal-shadow: #20203340;
+  --color-modal-muted: #8d8f9b;
+  --color-profile-shadow: rgba(37, 39, 53, 0.06);
+  --color-status-success: #188038;
+  --color-menu-border: #e5e7eb;
+  --color-menu-shadow: rgba(0, 0, 0, 0.12);
+  --color-menu-divider: #eee;
+  --color-menu-heading: #111827;
+  --color-menu-muted: #4b5563;
+  --color-menu-text: #1f2937;
+  --color-menu-hover: #f3f4f6;
+  --color-settings-muted: #6b7280;
+  --color-accent: #6558C8;
+  --color-accent-foreground: #ffffff;
+  --color-accent-subtle: #efedff;
+  --color-toggle-off: #d1d5db;
+  --color-background-canvas:#fafafb;
+}
+
+
+/* ---------- Dark theme ----------
+   Switched by <html data-theme="dark"> (see src/utils/theme.js).
+   --color-white is intentionally NOT overridden: it stays white for text on coloured
+   buttons. Use --color-surface for card / input backgrounds. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-canvas: #17181f;
+  --color-surface: #21222d;
+  --color-surface-page: #17181f;
+  --color-surface-muted: #21222d;
+  --color-surface-lavender: #25233d;
+  --color-surface-lavender-light: #1f1f2c;
+  --color-surface-blue-tint: #1d2130;
+  --color-surface-card: #21222d;
+  --color-graphite: #e8e8ee;
+  --color-secondary: #9a9cab;
+  --color-border: #3d3d4c;
+  --color-border-subtle: #3d3d4c;
+  --color-border-input: #3d3d4c;
+  --color-accent: #8478f2;
+  --color-purple: #29264a;
+  --color-brand-primary: #8478f2;
+  --color-brand-soft: #29264a;
+  --color-brand-dark: #9a90f6;
+  --color-green: #5bb893;
+  --color-green-soft: #1d2d28;
+  --color-yellow: #d4a63f;
+  --color-blue: #7aa2dc;
+  --color-red: #e0707c;
+  --color-shadow: rgb(0 0 0 / 40%);
+  --color-overlay: rgb(0 0 0 / 60%);
+  --color-overlay-dark: rgba(0, 0, 0, .6);
+  --color-modal-overlay: #000000aa;
+  --color-modal-shadow: #00000066;
+  --color-modal-muted: #9a9cab;
+  --color-text-primary: #f0f0f5;
+  --color-text-muted: #8f91a0;
+  --color-text-tertiary: #a0a0a8;
+  --color-text-auth-muted: #a0a2b2;
+  --color-shadow-auth: rgba(0, 0, 0, .35);
+  --color-profile-shadow: rgba(0, 0, 0, .3);
+  --color-status-error-muted: #e0707c;
+  --color-status-danger: #ef5b67;
+  --color-status-danger-ring: rgba(239, 91, 103, .25);
+  --color-status-danger-surface: #34191d;
+  --color-status-danger-text: #f08a93;
+  --color-status-danger-light: #3a1c20;
+  --color-status-warning: #e3b04b;
+  --color-status-success: #5bc08a;
+  --color-status-success-text: #6cc79b;
+  --color-surface-overlay-light: rgb(33 34 45 / 60%);
+  --color-surface-overlay: rgb(33 34 45 / 80%);
+
+  --color-budget-page: #14161a;
+  --color-budget-text: #e8eceb;
+  --color-budget-muted: #8e9a9f;
+  --color-budget-border: #2a3033;
+
+  --color-calendar-muted: #9a9cab;
+  --color-calendar-subtle: #6f7180;
+  --color-calendar-border-strong: #3a3a4c;
+  --color-calendar-text: #b4b6c4;
+  --color-calendar-surface: #1c1c26;
+  --color-calendar-grid: #2f2f3d;
+  --color-calendar-grid-strong: #4a4a5e;
+  --color-calendar-grid-major: #444456;
+  --color-calendar-grid-minor: #2a2a36;
+  --color-calendar-heading: #c9cbd8;
+  --color-calendar-selected: #29264a;
+  --color-calendar-selected-border: #5a52b8;
+  --color-calendar-selected-strong: #9a90f5;
+  --color-calendar-selected-glow: rgb(124 112 240 / 25%);
+  --color-calendar-highlight: rgb(255 255 255 / 8%);
+
+  --color-category-default: #2c2a4a;
+  --color-task-text-muted: #a7aeb8;
+  --color-task-surface-muted: #262b30;
+  --color-task-meta: #7c7e8c;
+  --color-priority-high: #f08a93;
+  --color-priority-low: #6cc79b;
+  --color-badge-text: #f08fb2;
+  --color-badge-surface: #3a2430;
+
+  --color-control-muted: #9a9bb5;
+  --color-control-text: #c0c2d2;
+  --color-control-border: #34344a;
+  --color-control-placeholder: #8a8b98;
+  --color-control-surface: #24242e;
+  --color-control-icon: #8a8d9c;
+  --color-control-text-muted: #a0a2b0;
+  --color-control-muted-dark: #a4a6b6;
+  --color-border-brand-soft: #3d3a6e;
+  --color-border-brand: #4a4780;
+  --color-shadow-brand: rgb(0 0 0 / 40%);
+  --color-nav-text: #a0a2b2;
+  --color-nav-icon: #9a9dc8;
+
+  --color-menu-border: #3d3d4c;
+  --color-menu-shadow: rgba(0, 0, 0, .5);
+  --color-menu-divider: #2a2a36;
+  --color-menu-heading: #f3f4f8;
+  --color-menu-muted: #a0a2b0;
+  --color-menu-text: #e2e3ea;
+  --color-menu-hover: #262631;
+  --color-settings-muted: #9a9cab;
+  --color-toggle-off: #3b3b4a;
+}
+
+:root[data-theme='dark'] body {
+  color: var(--color-text-primary);
+  background: var(--color-canvas);
+}
