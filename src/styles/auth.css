@@ -161,3 +161,23 @@ label select {
 .auth-link-button {
   text-decoration: none;
 }
+
+.auth-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.auth-footer-links a {
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.auth-footer-links a:hover {
+  color: var(--purple);
+}

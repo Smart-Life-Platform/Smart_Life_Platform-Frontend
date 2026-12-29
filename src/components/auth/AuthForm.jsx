@@ -23,7 +23,7 @@ export default function AuthForm() {
     setLoading(true);
     try {
       const auth = await (isRegister ? signUp(form) : signIn(form));
-      navigate(isRegister && !auth?.access_token ? '/login' : '/kanban', { replace: true });
+      navigate(isRegister && !auth?.access_token ? '/login' : '/overview', { replace: true });
     } catch (submitError) {
       setError(submitError.message);
     } finally {
@@ -46,6 +46,11 @@ export default function AuthForm() {
         <div className="auth-divider"><span>or</span></div>
         <GoogleLoginButton label={isRegister ? 'Sign up with Google' : 'Continue with Google'} />
         <Link className="text-button" to={isRegister ? '/login' : '/register'}>{isRegister ? 'Already have an account? Sign in' : 'New here? Create an account'}</Link>
+        <div className="auth-footer-links">
+          <a href="/privacy/index.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+          <span>•</span>
+          <a href="/privacy/terms_of_service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+        </div>
       </section>
     </main>
   );
