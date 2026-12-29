@@ -4,6 +4,7 @@ import Header from '../components/layout/Header';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
+import LandingPage from '../pages/LandingPage';
 import PlannerPage from '../pages/PlannerPage';
 import KanbanPage from '../pages/KanbanPage';
 import NotFoundPage from '../pages/NotFoundPage';
@@ -81,6 +82,8 @@ function SiteLayout() {
 export default function AppRoutes() {
   return (
     <Routes>
+      {/* Landing page - completely outside SiteLayout, always accessible */}
+      <Route path="/" element={<LandingPage />} />
       <Route element={<SiteLayout />}>
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />
@@ -91,7 +94,6 @@ export default function AppRoutes() {
         {/* Protected routes */}
         <Route element={<ProtectedRoute />}>
           <Route>
-            <Route path="/" element={<Navigate to="/overview" replace />} />
             <Route path="/overview" element={<OverviewPage />} />
             <Route path="/planner" element={<PlannerRoute />} />
             <Route path="/kanban" element={<KanbanPage />} />
