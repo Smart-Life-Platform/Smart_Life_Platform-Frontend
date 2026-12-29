@@ -47,9 +47,9 @@ export default function AuthForm() {
         <GoogleLoginButton label={isRegister ? 'Sign up with Google' : 'Continue with Google'} />
         <Link className="text-button" to={isRegister ? '/login' : '/register'}>{isRegister ? 'Already have an account? Sign in' : 'New here? Create an account'}</Link>
         <div className="auth-footer-links">
-          <a href="https://lucent-kataifi-4b0962.netlify.app/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+          <a href="/privacy/index.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
           <span>•</span>
-          <a href="https://lucent-kataifi-4b0962.netlify.app/terms_of_service" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+          <a href="/privacy/terms_of_service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a>
         </div>
       </section>
     </main>
